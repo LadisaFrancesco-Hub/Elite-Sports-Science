@@ -84,7 +84,8 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
 **Rifinitura analytics — sRPE da durata reale + onestà del dato (v7.44, 2026-10-31)** —
-IMPLEMENTATO + **verificato e2e**, **ATTENDE OK COACH PER DEPLOY**. Round successivo a v7.43
+DEPLOYATO (commit `efc9a4a`; auto-deploy non scattato → fallback `create_deployment`
+`dpl_6sSE…`; live `coach-os-lime.vercel.app/sw.js` = `v7.44` verificato via curl). Round successivo a v7.43
 nella direzione "rifinitura calcoli analytics" scelta dal coach. Audit onesto (2 Explore) con
 claim **verificati di persona**: scartati i falsi positivi (Efficiency Index che esclude settimane
 con un solo KPI = matematicamente necessario, già confermato v7.43; guard Monotonia `2.5` con σ≈0 =
