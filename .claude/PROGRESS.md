@@ -83,6 +83,35 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Rifinitura analytics — sRPE da durata reale + onestà del dato (v7.44, 2026-10-31)** —
+IMPLEMENTATO + **verificato e2e**, **ATTENDE OK COACH PER DEPLOY**. Round successivo a v7.43
+nella direzione "rifinitura calcoli analytics" scelta dal coach. Audit onesto (2 Explore) con
+claim **verificati di persona**: scartati i falsi positivi (Efficiency Index che esclude settimane
+con un solo KPI = matematicamente necessario, già confermato v7.43; guard Monotonia `2.5` con σ≈0 =
+scelta deliberata v7.43; euristica VBT `kg≤2.5` = ragionevole). Scope approvato "sRPE + onestà
+dato". **(1) Vero bug di calcolo**: in Focus Mode il ramo "Fine Allenamento" (`_saveAndSend`,
+`workout.js:3109`) calcolava `sRPE = _rpe * 60` (60 min FISSI), mentre l'altro ramo (`submitFB`,
+`app.js`) usa la durata reale dal form → sRPE sistematicamente sbagliato, che corrompe a valle ACWR
+"campo", Monotonia/Strain di Foster ed Efficiency Index. Fix: catturo `const _durMin =
+_focusElapsedMin()` in cima a `endWorkout()` **prima** di `_focusTimerStop(true)` (riga 2939, che
+azzera `LK_FOCUS_TS`), poi `sRPE: _rpe * (_durMin || 60)` — `_focusElapsedMin()` (minuti reali dal
+timer durata totale) già esisteva ed era già usato per il prefill di `pw-dur`. Fallback 60 solo se
+il timer non è mai partito (mai peggio di oggi). Non retroattivo, nessuna migrazione. **(2) Onestà
+radar HRV**: l'asse HRV mostrava 100% quando non c'era alcun dato (baseline fallback 65ms +
+`currHRV = DB.wellness.hrv || hrvBaseline` → 65/65=100%). Ora `hasHrv = hrvTrend.length>0 ||
+DB.wellness.hrv>0`; se falso → `scoreHRV = 0` e label asse `HRV (n/d)`. **(3) Scatter HRV**: sotto
+10 sessioni valide la card spariva muta → ora resta visibile con empty-state onesto ("Servono
+almeno 10 sessioni… ne hai N", nuovo `#hrv-perf-empty` in index.html, canvas nascosto + chart
+distrutto). Corretto anche commento stale ("3 sessioni"→10). **Verifica locale**: `node --check` OK
+su workout/analytics/sw; app caricata in Chromium reale = 0 errori console; sRPE verificato
+numericamente col vero timestamp (45 min reali → sRPE 360, NON 480; timer assente → fallback 60 →
+480); nuovi nodi DOM presenti. **E2E loggato completo** (`[[supabase-rls-e2e-technique]]`): atleta
+JWT reale (signUp autoconfirm) + fixture `atleti` via SQL collegata all'uid → eseguito il VERO
+`endWorkout()`/`_saveAndSend` con timer durata totale a 50 min, RPE 8, 4 stelle → riga cloud
+`sessions.srpe = 400` (= 8 × 50 min reali, NON 8×60=480), passando per la RLS `athlete_own_sessions`;
+0 errori console; cleanup SQL completo (sessions+atleti+auth.users = 0 residui). Bump asset-version
+7.43→7.44 (sw.js + index.html).
+
 **Correttezza analytics — Monotonia di Foster "standard" (v7.43, 2026-10-31)** — DEPLOYATO.
 Nuovo giro di audit onesto a 360° (3 Explore agent → claim verificati di persona). La direzione
 "robustezza dati offline" è chiusa (round 1-5), quindi ho fatto scegliere al coach una nuova

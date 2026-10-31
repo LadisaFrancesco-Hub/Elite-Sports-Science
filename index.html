@@ -1181,6 +1181,7 @@
   <div class="card-t">Correlazione HRV vs Performance (e1RM Max)</div>
   <div style="position: relative; height: 220px; width: 100%;">
   <canvas id="chart-hrv-perf"></canvas>
+  <div id="hrv-perf-empty" style="display:none; position:absolute; inset:0; align-items:center; justify-content:center; text-align:center; padding:0 16px; font-size:12px; line-height:1.5; color:var(--muted);"></div>
   </div>
   <div style="font-size: 10px; color: var(--muted); margin-top: 6px; text-align: center;">
   Come il recupero del Sistema Nervoso Autonomo (HRV) impatta la forza massima.
@@ -1850,7 +1851,7 @@
      ⚠️ Bump APP_ASSET_VERSION insieme ad APP_VERSION in sw.js ad ogni deploy. -->
 <script>
 (function () {
-  var V = '7.43'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
+  var V = '7.44'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
   var MODS = ['state','utils','app','auth','wellness','workout','analytics','billing','badges','nutrition','team','branding','wearable'];
   var imports = {};
   MODS.forEach(function (m) { imports['./' + m + '.js'] = './' + m + '.js?v=' + V; });

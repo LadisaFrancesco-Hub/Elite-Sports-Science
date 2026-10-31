@@ -2934,6 +2934,10 @@ export function closeVideoModal() {
 //   sessione e manda un messaggio strutturato in chat al coach.
 // ─────────────────────────────────────────────────────────────
 export function endWorkout() {
+    // Durata reale dell'allenamento in minuti (dal timer di durata totale di Focus Mode):
+    // va letta PRIMA di _focusTimerStop(true), che azzera LK_FOCUS_TS. Serve per l'sRPE reale
+    // in _saveAndSend (stesso pattern duration-based di submitFB) invece dei 60 min fissi.
+    const _durMin = _focusElapsedMin();
     // Focus Mode: ferma e azzera il cronometro, chiudi l'overlay (il bottom sheet
     // sale sull'anteprima ripristinata). No-op se non si è in Focus Mode.
     _focusTimerStop(true);
@@ -3106,7 +3110,7 @@ export function endWorkout() {
             e1rmPerExercise: existing?.e1rmPerExercise || {},
             donePerExercise: window.liveDonePerExercise || existing?.donePerExercise || {},
             setsPerExercise: window.liveSetsPerExercise || existing?.setsPerExercise || {},
-            sRPE: _rpe * 60, rpe: _rpe, qual: _stars,
+            sRPE: _rpe * (_durMin || 60), rpe: _rpe, qual: _stars,
             doms: '', flag: partial ? 'Parziale' : '',
             notes: note || (partial ? `Completati ${dotsDone}/${dotsTotal} set` : ''),
             reply: ''

@@ -551,16 +551,19 @@ export function renderAnalytics() {
   ii.innerHTML = acwrHtml + asymHtml + fosterHtml;
 
   // ── g) SCATTER HRV vs Performance ─────────────────────────
-  // Requisito minimo: 3 sessioni con HRV > 0 e maxE1rm > 0.
-  // Nasconde la card se i dati sono insufficienti.
+  // Requisito minimo: 10 sessioni con HRV > 0 e maxE1rm > 0 (gate affidabilità regressione).
+  // Sotto soglia la card resta visibile con un empty-state onesto (niente sparizione muta).
   const ctxHrv = document.getElementById('chart-hrv-perf');
   const cardHrv = document.getElementById('card-hrv-perf');
+  const emptyHrv = document.getElementById('hrv-perf-empty');
 
   if (ctxHrv && cardHrv) {
   const validData = sess.filter(s => s.hrv > 0 && s.maxE1rm > 0);
 
   if (validData.length >= 10) {
   cardHrv.style.display = 'block';
+  if (emptyHrv) emptyHrv.style.display = 'none';
+  ctxHrv.style.display = 'block';
 
   // Regressione lineare semplice: y = a + b*x
   const n = validData.length;
@@ -641,7 +644,15 @@ export function renderAnalytics() {
   }
   });
   } else {
-  cardHrv.style.display = 'none';
+  // Dati insufficienti: card visibile, grafico nascosto, messaggio di gate con conteggio reale.
+  cardHrv.style.display = 'block';
+  ctxHrv.style.display = 'none';
+  if (hrvPerfChart) { hrvPerfChart.destroy(); hrvPerfChart = null; }
+  if (emptyHrv) {
+  emptyHrv.style.display = 'flex';
+  emptyHrv.innerHTML = `Servono almeno <strong>10</strong> sessioni con HRV + e1RM registrati `
+  + `per calcolare la correlazione.<br>Attualmente disponibili: <strong>${validData.length}</strong>.`;
+  }
   }
   }
 
@@ -678,6 +689,10 @@ export function renderAnalytics() {
   const maxVolHistory = Math.max(...sess.map(s => s.vol), 1);
   const cnsRecord = ath.cnsRecord || 45;
 
+  // Onestà del dato: se non c'è alcuna HRV (né storico 30gg né lettura corrente),
+  // l'asse non va "fabbricato" a 100% — va marcato come non disponibile.
+  const hasHrv = hrvTrend.length > 0 || (DB.wellness.hrv > 0);
+
   const lastSess = sess[sess.length - 1];
   const currReadiness = DB.wellness.readinessScore || 0;
   const currCNS = DB.wellness.cnsScore || cnsRecord;
@@ -687,7 +702,7 @@ export function renderAnalytics() {
   const scoreLavoro = Math.min((lastSess.vol / maxVolHistory) * 100, 100) || 0;
   const scoreReadiness = currReadiness;
   const scoreCNS = Math.min((currCNS / cnsRecord) * 100, 100);
-  const scoreHRV = Math.min((currHRV / hrvBaseline) * 100, 100);
+  const scoreHRV = hasHrv ? Math.min((currHRV / hrvBaseline) * 100, 100) : 0;
 
   let scoreSimmetria = 100;
   if (lastUniSess) {
@@ -716,7 +731,7 @@ export function renderAnalytics() {
   window.radarRecovery = new Chart(ctxRecovery, {
   type: 'radar',
   data: {
-  labels: ['Readiness', 'HRV', 'SNC (Tap)'],
+  labels: ['Readiness', hasHrv ? 'HRV' : 'HRV (n/d)', 'SNC (Tap)'],
   datasets: [{
   label: 'Recupero',
   data: [scoreReadiness, scoreHRV, scoreCNS],
