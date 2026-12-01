@@ -531,3 +531,40 @@ export function messageCloudRow(m) {
     if (m.media_type) row.media_type = m.media_type;
     return row;
 }
+
+// ─────────────────────────────────────────────────────────────
+// ACCESSIBILITÀ — navigazione da tastiera per i controlli non-semantici
+// I controlli cliccabili dell'app sono spesso <div>/<span> con onclick inline
+// (wellness pills, bottom-bar, switch lingua…): non raggiungibili da Tab né
+// attivabili da Enter/Space. Qui NON cambiamo i tag (resterebbe identica la
+// grafica): aggiungiamo solo role/tabindex + un unico listener keydown delegato.
+// Idempotente e a impatto visivo zero (il focus ring compare solo via :focus-visible).
+// ─────────────────────────────────────────────────────────────
+const A11Y_NATIVE = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL', 'OPTION']);
+
+export function initA11yControls() {
+    if (window._a11yInit) return;
+    window._a11yInit = true;
+
+    // 1) Rendi focusabili e annunciabili i controlli onclick non-semantici.
+    document.querySelectorAll('[onclick]').forEach(el => {
+        if (A11Y_NATIVE.has(el.tagName)) return;
+        if (!el.hasAttribute('role'))     el.setAttribute('role', 'button');
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    });
+
+    // 2) Un solo listener delegato: Enter/Space attivano i [role=button] non nativi,
+    //    inoltrando al loro onclick via .click(). Space va prevenuto (evita lo scroll).
+    //    Per un keydown il target è già l'elemento focalizzato (solo lui ha tabindex):
+    //    si controlla e.target direttamente, senza risalire agli antenati — così un
+    //    controllo nativo annidato mantiene il suo comportamento e non c'è doppio-fire.
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+        const el = e.target;
+        if (!el || A11Y_NATIVE.has(el.tagName)) return;
+        if (el.getAttribute && el.getAttribute('role') === 'button') {
+            e.preventDefault();
+            el.click();
+        }
+    });
+}

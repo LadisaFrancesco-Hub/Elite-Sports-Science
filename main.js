@@ -78,7 +78,7 @@ import { saveDB, seed, clearDemoData, go, toggleMobileMenu, renderWeekWidget,
          toggleStoCard, loadMoreSto, dismissOnboarding,
          generateAiBriefing, copyAiBriefing } from './app.js';
 
-import { uid, openMo, closeMo } from './utils.js';
+import { uid, openMo, closeMo, initA11yControls } from './utils.js';
 import { appState, DB, replaceDB } from './state.js';
 import { checkAndAwardBadges, renderBadgesSection } from './badges.js';
 import { renderNutritionCard, openNutritionModal, saveNutritionLog, saveNutritionTargets } from './nutrition.js';
@@ -322,6 +322,18 @@ async function _bootstrap() {
             splash.classList.add('hidden');
         }
     }
+}
+
+// A11y: rendi i controlli non-semantici (div/span onclick) raggiungibili e
+// attivabili da tastiera. Idempotente, zero impatto visivo. DISACCOPPIATO dal boot
+// (non dipende da initApp/Supabase): i controlli statici esistono già a DOM pronto.
+function _initA11y() {
+    try { initA11yControls(); } catch (e) { console.warn('[CoachOS] a11y init:', e); }
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _initA11y);
+} else {
+    _initA11y();
 }
 
 // L'entry module è iniettato dinamicamente (loader import-map in index.html) →

@@ -2759,3 +2759,34 @@ body.focus-lock .bottom-bar { display: none !important; }
 .ax-wk-legend i { display: inline-block; }
 .ax-wk-legend .lg-bar  { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
 .ax-wk-legend .lg-line { width: 14px; height: 0; border-top: 1.5px solid var(--text); opacity: .6; }
+
+/* ──────────────────────────────────────────────────────────────
+   ACCESSIBILITÀ — focus da tastiera + skip-link
+   :focus-visible ⇒ l'anello compare SOLO navigando da tastiera, mai col
+   mouse → impatto visivo nullo nell'uso normale. Riusa l'accento del tema.
+   ────────────────────────────────────────────────────────────── */
+[role="button"]:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Skip-link: fuori schermo finché non riceve focus da tastiera. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100000;
+  padding: 10px 16px;
+  background: var(--s1);
+  color: var(--text);
+  font-weight: 700;
+  border-radius: 0 0 8px 0;
+  box-shadow: var(--focus-ring);
+}
+.skip-link:focus {
+  left: 0;
+}

@@ -83,6 +83,32 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Accessibilità — Round 1: navigazione da tastiera + focus + skip-link (v7.47, 2026-12-01)** —
+DEPLOYATO. Seconda direzione ECC dopo la sicurezza (v7.46): il coach ha scelto **accessibilità** e,
+al suo interno, l'ampiezza **"solo tastiera + focus"** (le altre sotto-aree restano prossime
+sezioni). Problema reale verificato in sorgente (non solo da agent): **39 controlli `div/span/li`
+con `onclick`** (switch lingua login `index.html:132/134`, wellness pills `.w-pill`, bottom-bar
+`.bb-item`) senza `role`/`tabindex`/gestione tastiera → non raggiungibili né attivabili da tastiera.
+Vincolo coach (`[[design-taste-preferences]]`): **zero alterazioni estetiche** → niente conversione
+`div→button` (cambierebbe il rendering), niente colori; solo ARIA/tabindex + stili che compaiono
+**solo** col focus da tastiera (`:focus-visible`). **Fix**: nuova `initA11yControls()` in `utils.js`
+(tagga i `[onclick]` non-nativi con `role="button"`+`tabindex="0"`, idempotente, + **un solo**
+listener `keydown` delegato: Enter/Space → `.click()`, Space con `preventDefault` anti-scroll;
+controlla `e.target` direttamente — niente `closest()` che avrebbe causato doppio-fire su controlli
+nativi annidati, bug colto dal gate `/code-review`). Init **disaccoppiata dal boot** su
+`DOMContentLoaded` (`main.js`), non dipende da initApp/Supabase (i controlli statici esistono a DOM
+pronto — scoperto perché `await initApp()` è fuori dal `try` e in locale senza Supabase appende il
+`finally`). CSS (`styles.css`): regola `:focus-visible` globale (anello `--accent`, solo tastiera) +
+`.skip-link` (fuori schermo finché non riceve focus); `index.html`: skip-link + `id="main"`+
+`tabindex="-1"` sul landmark `<main>`. **Verifica Chromium reale** (server statico locale):
+`node --check` OK; 39/39 controlli taggati; Invio su "EN" cambia lingua, Spazio su "IT" attiva e
+**non scrolla**; skip-link `left −9999px→0` al focus; col **mouse** `matches(':focus-visible')=false`
+e `outline-style:none` (**regressione estetica = 0**), da tastiera l'anello compare; **0 errori/0
+warning** console; screenshot login invariato. Gate `/code-review high`: 1 bug reale (doppio-fire
+`closest`) corretto, resto refutato. Nessun tocco cloud/RLS. Bump asset-version 7.46→7.47 (sw.js +
+index.html). **Prossime sezioni accessibilità**: label `for=` (solo 1/136 collegata), `aria-modal`+
+focus-trap sui ~20 modali, contrasto `--dim` (#6B7480 ≈ 2.9:1, tocca i colori → decisione design).
+
 **Hardening sicurezza + errori silenziati — primo giro col plugin ECC (v7.46, 2026-12-01)** —
 DEPLOYATO insieme a v7.45 (bundle unico; ok coach). Prima applicazione del plugin **Everything
 Claude Code (ECC)**, appena installato: direzione scelta dal coach = sicurezza + errori silenziati.

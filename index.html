@@ -100,6 +100,8 @@
 </head>
 <body>
 
+<a class="skip-link" href="#main">Salta al contenuto</a>
+
 <div id="splash-screen">
   <div style="font-size:24px; font-weight:800; color:#f97316; letter-spacing:1px; animation: splashPulse 1.5s infinite alternate; font-family:sans-serif;">
   ELITE SPORTS SCIENCE
@@ -567,7 +569,7 @@
   </div>
 </nav>
 
-<main class="content">
+<main class="content" id="main" tabindex="-1">
 
   <div class="panel" id="p-dashboard">
   <div class="ph" id="dh-title">Dashboard</div>
@@ -1851,7 +1853,7 @@
      ⚠️ Bump APP_ASSET_VERSION insieme ad APP_VERSION in sw.js ad ogni deploy. -->
 <script>
 (function () {
-  var V = '7.46'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
+  var V = '7.47'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
   var MODS = ['state','utils','app','auth','wellness','workout','analytics','billing','badges','nutrition','team','branding','wearable'];
   var imports = {};
   MODS.forEach(function (m) { imports['./' + m + '.js'] = './' + m + '.js?v=' + V; });
