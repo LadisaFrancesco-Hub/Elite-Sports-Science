@@ -83,6 +83,53 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Hardening sicurezza + errori silenziati — primo giro col plugin ECC (v7.46, 2026-12-01)** —
+DEPLOYATO insieme a v7.45 (bundle unico; ok coach). Prima applicazione del plugin **Everything
+Claude Code (ECC)**, appena installato: direzione scelta dal coach = sicurezza + errori silenziati.
+Motore dell'audit = agent ECC `security-reviewer` + `silent-failure-hunter` (in parallelo su JS
+client + index.html), poi triage onesto (veri vs falsi positivi, come da `[[audit-verify-deploy-workflow]]`)
+e `/code-review high` come gate pre-deploy. **Sicurezza (XSS, riuso `escHtml`)**: (1) `team.js:92`
+`e.message` non-escaped in innerHTML (HIGH, l'unico vero XSS); (2) archivio mesocicli in `app.js`
+(`openMesocycleArchive`) — `s.name`, `m.meso`, `m.phase`, `m.coachNote`, `m.objective`, `ex.rir` e i
+token di `progStr` (`v.set/rep/kg`, quest'ultimo trovato dal gate `/code-review`) — dati coach in vista
+coach-only, MED; (3) `analytics.js` helper `fmtVal` unit free-text del Tap Test. **Errori silenziati /
+onestà feedback**: `saveDB` non mostra "Salvato ✓" se localforage fallisce; `saveAthleteEdits` e
+`eseguiCancellazioneRealeAtleta` → toast onesto se il cloud fallisce (niente falso successo); `saveSess`
+outer catch con feedback + `_synced=false`; Chart.js caricato da CDN giù → toast onesto **guardato**
+(once-per-sessione, no spam) in `analytics.js` + `nutrition.js` al posto di `.catch(()=>{})`; `submitFB`
+anthropo_history isolato in try/catch (non sopprime più il toast di successo); `read_at` ×2 con `.catch`;
+`badges.js` catch non più muto; atleta bloccato su login ora avvisato (`auth.js:545`). **Falsi positivi
+scartati** (non inventare fix su codice corretto): `select('*')` coach su RLS by-design, semantica
+Supabase `error undefined = successo`, fire-and-forget by-design, `toast()` è DOM-safe (ritorna se manca
+`#toast`), audio/localStorage catch deliberati. **Nessuna migrazione, nessuna nuova scrittura cloud/RLS**
+(solo escaping + feedback). **Verifica**: `node --check` OK su tutti i file; app in Chromium reale 0 errori
+console; XSS neutralizzato end-to-end (payload `<img onerror>` → testo, 0 nodi `<img>` creati, provato via
+import ES module di `escHtml`). **Workflow**: da ora `/code-review` è gate fisso pre-deploy e `ecc:e2e-runner`
+per ogni tocco cloud (`[[audit-verify-deploy-workflow]]`). Bump asset-version 7.45→7.46 (sw.js + index.html).
+
+**Rifinitura analytics — metriche nel tempo: LSI datato + asse Forza reattivo (v7.45, 2026-10-31)** —
+DEPLOYATO il 2026-12-01 nel bundle v7.46 (prima era "attende ok coach"). Round successivo a v7.44 nella stessa direzione "rifinitura
+calcoli analytics". Audit onesto (1 Explore → 10 candidati) + scelta del coach del cluster **"Metriche
+nel tempo"**: due KPI che restavano "incastrati" su un vecchio dato invece di riflettere lo stato
+attuale. **(1) LSI point-in-time** (`analytics.js` card ~`:382` + asse radar ~`:730`): usava l'ultima
+seduta unilaterale senza dire *quando* → un'asimmetria acuta di mesi fa restava "RED FLAG CLINICA" per
+sempre. Fix scelto dal coach = **data + staleness** (niente media/mediana che mascheri un deficit reale):
+costante `_LSI_STALE_DAYS=21`, chip età "· N gg/sett. fa" nell'header card, e se il dato è stale →
+framing neutro `var(--muted)` "Da riverificare · dato di X fa" al posto del colore clinico, + label asse
+radar `LSI (vecchio)`. Helper `_lsiAgeLabel` **locale** ad analytics.js (NB: i moduli sono ES module con
+importmap — `workout.js` non esporta `_daysAgoLabel`/`_todayISO`, quindi riuso cross-module impossibile →
+mini-helper duplicato autocontenuto). **(2) Asse "Forza" del radar** (`analytics.js:~718`): prendeva
+`sess[sess.length-1]` alla cieca → se l'ultima seduta era ipertrofia (reps>6 → `maxE1rm=0`) l'asse Forza
+crollava a 0% su un atleta forte. Fix: `lastStrengthSess = [...sess].reverse().find(s=>s.maxE1rm>0)` (e
+`lastVolSess` per il lavoro), con flag `hasStrength` → se nessuna seduta ha mai e1RM>0 (atleta puramente
+ipertrofico) label `Forza (n/d)` (stesso pattern HRV v7.44). Nessuna migrazione, tutto aritmetico/
+presentazionale in `renderAnalytics`. **Verifica**: `node --check` OK; prova numerica Node (staleness ai
+bordi 21/22 gg, Forza vecchio-bug 0% vs nuovo 91.7%); **e2e Chromium reale** col vero `renderAnalytics`
+(fixture via import ES module, `ensureChartJs` awaited, `DB.athletes`): Scenario A (LSI 40gg + ultima
+ipertrofia) → card "Da riverificare · 6 sett. fa", niente RED FLAG, asse Forza **92%** (=110/120 ultima
+valida, NON 0%), label `LSI (vecchio)`; Scenario B (LSI 5gg + mai e1RM) → "Simmetria Ottimale" + chip "5
+gg fa", label `Forza (n/d)`; 0 errori console. Bump asset-version 7.44→7.45 (sw.js + index.html).
+
 **Rifinitura analytics — sRPE da durata reale + onestà del dato (v7.44, 2026-10-31)** —
 DEPLOYATO (commit `efc9a4a`; auto-deploy non scattato → fallback `create_deployment`
 `dpl_6sSE…`; live `coach-os-lime.vercel.app/sw.js` = `v7.44` verificato via curl). Round successivo a v7.43

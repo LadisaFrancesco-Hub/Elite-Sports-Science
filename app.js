@@ -144,14 +144,18 @@ export async function saveDB() {
   updateCloudStatus('saving');
   clearTimeout(appState.saveDbTimeout);
   appState.saveDbTimeout = setTimeout(async () => {
+  let _ok = true;
   try {
   await localforage.setItem(KEY, DB);
   updateCloudStatus('local');
   } catch (e) {
+  _ok = false;
   console.error('Errore salvataggio locale:', e);
+  updateCloudStatus('error');
+  toast('⚠️ Spazio esaurito — dati non salvati localmente.');
   }
   const topbar = document.querySelector('.topbar');
-  if (topbar) {
+  if (topbar && _ok) {
   topbar.dataset.saveMsg = 'Salvato ✓';
   setTimeout(() => delete topbar.dataset.saveMsg, 2000);
   }
@@ -593,13 +597,13 @@ export function openMesocycleArchive() {
   const progStr = ex.progression && Object.keys(ex.progression).length
   ? Object.entries(ex.progression)
   .sort(([a],[b]) => a.localeCompare(b, undefined, { numeric: true }))
-  .map(([w, v]) => `${w.toUpperCase()}: ${v.set}x${v.rep}@${v.kg}kg`)
+  .map(([w, v]) => `${escHtml(String(w).toUpperCase())}: ${escHtml(String(v.set))}x${escHtml(String(v.rep))}@${escHtml(String(v.kg))}kg`)
   .join(' · ')
   : null;
   return `<div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.04);">
   <span style="color:var(--text); font-weight:600; font-size:12px;">${escHtml(ex.name)}</span>
   <span style="color:var(--muted); font-size:11px; margin-left:8px;">
-  ${ex.set}x${ex.rep} @ ${ex.kg}kg${ex.rir && ex.rir !== '—' ? ' · RIR ' + ex.rir : ''}
+  ${ex.set}x${ex.rep} @ ${ex.kg}kg${ex.rir && ex.rir !== '—' ? ' · RIR ' + escHtml(String(ex.rir)) : ''}
   </span>
   ${progStr ? `<div style="font-size:10px; color:var(--muted); margin-top:3px; opacity:0.7;">${progStr}</div>` : ''}
   </div>`;
@@ -607,7 +611,7 @@ export function openMesocycleArchive() {
   return `<div style="margin-bottom:14px;">
   <div style="font-size:11px; font-weight:800; color:var(--teal); text-transform:uppercase;
   letter-spacing:0.5px; margin-bottom:8px; padding-bottom:4px;
-  border-bottom:1px solid rgba(249,115,22,0.2);">${s.name}</div>
+  border-bottom:1px solid rgba(249,115,22,0.2);">${escHtml(s.name)}</div>
   ${exRows || '<div style="font-size:11px; color:var(--muted); font-style:italic; padding:6px 0;">Nessun esercizio</div>'}
   </div>`;
   }).join('');
@@ -622,9 +626,9 @@ export function openMesocycleArchive() {
   background:var(--s2); cursor:pointer; user-select:none;"
   onclick="const b=document.getElementById('meso-body-${idx}'); b.style.display = b.style.display==='none'?'block':'none';">
   <div>
-  <div style="font-weight:800; font-size:15px; color:var(--text);">${m.meso}</div>
+  <div style="font-weight:800; font-size:15px; color:var(--text);">${escHtml(m.meso)}</div>
   <div style="font-size:11px; color:var(--muted); margin-top:3px;">
-  <span style="color:${phaseColor}; font-weight:700;">${m.phase || '—'}</span>
+  <span style="color:${phaseColor}; font-weight:700;">${escHtml(m.phase || '—')}</span>
   · ${m.duration || 4} sett. · ${sessCount} sessioni · ${exCount} esercizi
   </div>
   </div>
@@ -637,9 +641,9 @@ export function openMesocycleArchive() {
   <div id="meso-body-${idx}" style="display:none; padding:16px;">
   ${m.coachNote ? `<div style="margin-bottom:12px; font-size:12px; padding:10px; border-radius:8px;
   background:rgba(249,115,22,0.05); border-left:3px solid var(--teal); color:var(--muted);">
-  <strong style="color:var(--teal);">Note Coach:</strong> ${m.coachNote}</div>` : ''}
+  <strong style="color:var(--teal);">Note Coach:</strong> ${escHtml(m.coachNote)}</div>` : ''}
   ${m.objective ? `<div style="margin-bottom:12px; font-size:12px; color:var(--muted);">
-  <strong style="color:var(--text);">Obiettivo:</strong> ${m.objective}</div>` : ''}
+  <strong style="color:var(--text);">Obiettivo:</strong> ${escHtml(m.objective)}</div>` : ''}
   ${sessHtml}
   </div>
   </div>`;
@@ -2310,17 +2314,21 @@ async function saveAthleteEdits() {
   const _wrem = document.getElementById('ma-wellness-reminder');
   a.wellness_reminder = !_wrem || _wrem.checked;
 
+  let _cloudOk = true;
   try {
-  if (window.mySupabase) await window.mySupabase.from('atleti').update({
+  if (window.mySupabase) {
+  const { error } = await window.mySupabase.from('atleti').update({
   name: a.name, level: a.level, goal: a.goal, freq: a.freq,
   height: a.height, weight: a.weight, bf: a.bf, notes: a.notes, anthropo_history: a.anthropoHistory,
   training_reminder: a.training_reminder,
   wellness_reminder: a.wellness_reminder
   }).eq('id', a.id);
-  } catch (e) { console.error('Errore sync Supabase:', e); }
+  if (error) { _cloudOk = false; console.error('Errore sync Supabase:', error); }
+  }
+  } catch (e) { _cloudOk = false; console.error('Errore sync Supabase:', e); }
 
   await saveDB(); populateSelects(); renderAthletes(); renderDashboard(); closeMo('mo-ath');
-  toast('Dati atleta aggiornati! ✓');
+  toast(_cloudOk ? 'Dati atleta aggiornati! ✓' : 'Salvato in locale — sync cloud non riuscita.');
 }
 
 export function deleteSelectedAthlete() {
@@ -2337,13 +2345,15 @@ async function eseguiCancellazioneRealeAtleta() {
   delete DB.schedules[id];
   appState.selAthId = DB.athletes.length ? DB.athletes[0].id : '';
   await saveDB(); populateSelects(); renderAthletes(); renderDashboard();
+  let _cloudOk = true;
   try {
   if (window.mySupabase) {
-  await window.mySupabase.from('atleti').delete().eq('id', id);
-  await window.mySupabase.from('schedules').delete().eq('athlete_id', id);
+  const { error: e1 } = await window.mySupabase.from('atleti').delete().eq('id', id);
+  const { error: e2 } = await window.mySupabase.from('schedules').delete().eq('athlete_id', id);
+  if (e1 || e2) { _cloudOk = false; console.error('Errore eliminazione cloud:', e1 || e2); }
   }
-  } catch (e) { console.error('Errore eliminazione cloud:', e); }
-  toast('Atleta eliminato definitivamente dal Cloud.');
+  } catch (e) { _cloudOk = false; console.error('Errore eliminazione cloud:', e); }
+  toast(_cloudOk ? 'Atleta eliminato definitivamente dal Cloud.' : 'Eliminato in locale — cloud non sincronizzato, riprova online.');
 }
 
 
@@ -3372,7 +3382,7 @@ export async function saveSess() {
   if (error) { console.error('[saveSess upsert]', error); toast('Salvata in locale — sync cloud non riuscita.'); }
   else { sessObj._synced = true; }
   }
-  } catch (e) { console.error(e); }
+  } catch (e) { console.error(e); sessObj._synced = false; toast('Salvata in locale — sync al ritorno online.'); }
 }
 
 
@@ -5914,7 +5924,7 @@ export async function submitFB() {
   if (error) { sessObj._synced = false; toast(' Sync Cloud fallita. Dati salvati in locale.'); updateCloudStatus('error'); }
   else {
   sessObj._synced = true;
-  if (ath) await window.mySupabase.from('atleti').update({ anthropo_history: ath.anthropoHistory }).eq('id', appState.selAthId);
+  if (ath) { try { const { error: aErr } = await window.mySupabase.from('atleti').update({ anthropo_history: ath.anthropoHistory }).eq('id', appState.selAthId); if (aErr) console.warn('[anthropo sync]', aErr); } catch (ae) { console.warn('[anthropo sync]', ae); } }
   toast('Allenamento registrato e sincronizzato nel Cloud! ✓'); updateCloudStatus('cloud');
   const nomeAtleta = ath ? ath.name.split(' ')[0] : 'Un atleta';
   _sendPushNotification('coach', null, ' Allenamento Completato', `${nomeAtleta} ha completato un allenamento`, 'storico');
@@ -6482,7 +6492,7 @@ export function renderMessaggi() {
   window.mySupabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', ids).then(() => {
   unread.forEach(m => { m.read_at = new Date().toISOString(); });
   updateMsgBadge();
-  });
+  }).catch(e => console.warn('[read_at]', e));
   }
   }
 }
@@ -6546,7 +6556,7 @@ export function renderAthleteChat() {
   const ids = unread.map(m => m.id);
   window.mySupabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', ids).then(() => {
   unread.forEach(m => { m.read_at = new Date().toISOString(); });
-  });
+  }).catch(e => console.warn('[read_at]', e));
   }
   }
 }

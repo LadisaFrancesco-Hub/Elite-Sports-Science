@@ -31,6 +31,14 @@ import { uid, escHtml, toast, athName, athById, AX, axAreaFill, axChartOptions, 
 import { renderBadgesSection } from './badges.js';
 import { renderNutritionCard } from './nutrition.js';
 
+// Chart.js è caricato da CDN on-demand: se il load fallisce (offline / CDN giù) i pannelli
+// grafico restano muti. _chartLoadFail dà feedback onesto una volta per sessione (niente spam).
+let _chartFailNotified = false;
+function _chartLoadFail(e) {
+  console.error('[Chart.js load]', e);
+  if (!_chartFailNotified) { _chartFailNotified = true; toast('Grafici non disponibili — connessione assente.'); }
+}
+
 
 // Istanze Chart.js — distrutte e ricreate ad ogni render
 let e1rmChartInstance = null;
@@ -171,7 +179,7 @@ export function calculateACWR(athId) {
 // Gradient fill verde OLED dal 40% all'0% di opacità.
 // ─────────────────────────────────────────────────────────────
 export function renderE1rmChart(sessionFilter, exerciseFilter) {
-  if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderE1rmChart(sessionFilter, exerciseFilter)).catch(() => {}); return; }
+  if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderE1rmChart(sessionFilter, exerciseFilter)).catch(_chartLoadFail); return; }
   const ctxE1rm = document.getElementById('chart-e1rm');
   const container = ctxE1rm ? ctxE1rm.parentElement : null;
   if (!ctxE1rm || !container) return;
@@ -283,7 +291,7 @@ export function renderE1rmChart(sessionFilter, exerciseFilter) {
 // dallo stato globale.
 // ─────────────────────────────────────────────────────────────
 export function renderAnalytics() {
-  if (typeof window.Chart === 'undefined') { ensureChartJs().then(renderAnalytics).catch(() => {}); return; }
+  if (typeof window.Chart === 'undefined') { ensureChartJs().then(renderAnalytics).catch(_chartLoadFail); return; }
   const ath = athById(appState.selAthId);
   const sess = DB.sessions.filter(s => s.athlete === appState.selAthId);
 
@@ -386,6 +394,25 @@ export function renderAnalytics() {
   const lastUniSess = [...sess].reverse().find(s => s.e1rmDom > 0 && s.e1rmNDom > 0);
   let asymHtml = '';
 
+  // Onestà del dato nel tempo: l'LSI riflette l'ULTIMA seduta unilaterale. Se quel dato è
+  // vecchio (> 3 settimane) non va presentato come stato clinico "corrente" (un'asimmetria
+  // acuta di mesi fa resterebbe "RED FLAG" per sempre). Lo marchiamo come da riverificare.
+  // Helper locali: analytics.js è un ES module e non importa quelli di workout.js.
+  const _LSI_STALE_DAYS = 21;
+  const _todayMid = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00');
+  const _lsiDays = (lastUniSess && lastUniSess.date)
+    ? Math.round((_todayMid - new Date(lastUniSess.date + 'T00:00:00')) / 86400000)
+    : 0;
+  const isLsiStale = !!(lastUniSess && lastUniSess.date && _lsiDays > _LSI_STALE_DAYS);
+  const _lsiAgeLabel = (days) => {
+    if (days <= 0) return 'oggi';
+    if (days === 1) return 'ieri';
+    if (days < 14) return `${days} gg fa`;
+    const wk = Math.round(days / 7);
+    if (wk < 9) return `${wk} sett. fa`;
+    return `${Math.round(days / 30)} mesi fa`;
+  };
+
   if (lastUniSess) {
   const maxDom = lastUniSess.e1rmDom;
   const maxNDom = lastUniSess.e1rmNDom;
@@ -407,12 +434,25 @@ export function renderAnalytics() {
   lsiBg = 'oklch(0.26 0.06 88)';
   }
 
+  // Dato vecchio → framing neutro: il valore resta visibile ma non asserisce uno stato attuale.
+  if (isLsiStale) {
+  alertColor = 'var(--muted)';
+  lsiBg = 'var(--s2)';
+  lsiStatus = `Da riverificare · dato di ${_lsiAgeLabel(_lsiDays)}`;
+  }
+
+  // Chip età del dato (quando la data è nota): trasparenza su "quando" è stata la misura.
+  const ageChip = (lastUniSess.date)
+  ? `<span style="font-size:9px; color:var(--muted); font-weight:600; text-transform:none;
+  margin-left:6px;">· ${_lsiAgeLabel(_lsiDays)}</span>`
+  : '';
+
   asymHtml = `
   <div style="margin-top:10px; background:${lsiBg}; border:1px solid ${alertColor};
   padding:12px; border-radius:8px">
   <div style="font-size:10px; color:${alertColor}; margin-bottom:6px;
   font-weight:700; text-transform:uppercase;">
-  LIMB SYMMETRY INDEX (Picco di Forza)
+  LIMB SYMMETRY INDEX (Picco di Forza)${ageChip}
   </div>
   <div style="display:flex; justify-content:space-between; align-items:center;">
   <div style="font-family:var(--fh); font-size:28px; color:${alertColor}; line-height:1;">
@@ -693,13 +733,18 @@ export function renderAnalytics() {
   // l'asse non va "fabbricato" a 100% — va marcato come non disponibile.
   const hasHrv = hrvTrend.length > 0 || (DB.wellness.hrv > 0);
 
-  const lastSess = sess[sess.length - 1];
   const currReadiness = DB.wellness.readinessScore || 0;
   const currCNS = DB.wellness.cnsScore || cnsRecord;
   const currHRV = DB.wellness.hrv || hrvBaseline;
 
-  const scoreForza = Math.min((lastSess.maxE1rm / maxE1rmHistory) * 100, 100) || 0;
-  const scoreLavoro = Math.min((lastSess.vol / maxVolHistory) * 100, 100) || 0;
+  // Forza/Lavoro dall'ultima seduta VALIDA, non dall'ultima in assoluto: un giorno di ipertrofia
+  // (reps>6 → maxE1rm=0) non deve far crollare l'asse Forza a 0% su un atleta forte.
+  const lastStrengthSess = [...sess].reverse().find(s => s.maxE1rm > 0);
+  const lastVolSess = [...sess].reverse().find(s => s.vol > 0);
+  const hasStrength = !!lastStrengthSess;
+
+  const scoreForza = hasStrength ? Math.min((lastStrengthSess.maxE1rm / maxE1rmHistory) * 100, 100) : 0;
+  const scoreLavoro = lastVolSess ? Math.min((lastVolSess.vol / maxVolHistory) * 100, 100) : 0;
   const scoreReadiness = currReadiness;
   const scoreCNS = Math.min((currCNS / cnsRecord) * 100, 100);
   const scoreHRV = hasHrv ? Math.min((currHRV / hrvBaseline) * 100, 100) : 0;
@@ -750,7 +795,7 @@ export function renderAnalytics() {
   window.radarPerformance = new Chart(ctxPerf, {
   type: 'radar',
   data: {
-  labels: ['Forza Max', 'Cap. Lavoro', 'LSI'],
+  labels: [hasStrength ? 'Forza Max' : 'Forza (n/d)', 'Cap. Lavoro', isLsiStale ? 'LSI (vecchio)' : 'LSI'],
   datasets: [{
   label: 'Performance',
   data: [scoreForza, scoreLavoro, scoreSimmetria],
@@ -1210,7 +1255,7 @@ function _acwrTone(v) {
 }
 
 export function renderAthProgressi() {
-  if (typeof window.Chart === 'undefined') { ensureChartJs().then(renderAthProgressi).catch(() => {}); return; }
+  if (typeof window.Chart === 'undefined') { ensureChartJs().then(renderAthProgressi).catch(_chartLoadFail); return; }
   const athId = window.mioIdLoggato || appState.selAthId;
   const ath = athById(athId);
   const all = [...DB.sessions]
@@ -1769,7 +1814,7 @@ export function renderTestDB(ath) {
   byCat[data.cat].push([name, data]);
   });
 
-  const fmtVal = (v, unit) => `${unit === 'mm:ss' ? _fmtSec(v) : v}${unit && unit !== 'mm:ss' ? ' ' + unit : ''}`;
+  const fmtVal = (v, unit) => `${unit === 'mm:ss' ? _fmtSec(v) : v}${unit && unit !== 'mm:ss' ? ' ' + escHtml(String(unit)) : ''}`;
   const _fmtSec = s => { const m = Math.floor(s/60); const sec = Math.round(s%60); return `${m}:${sec.toString().padStart(2,'0')}`; };
 
   listEl.innerHTML = Object.entries(byCat).map(([cat, tests]) => {
@@ -1828,7 +1873,7 @@ export function setTestCat(cat) {
 }
 
 export function showTestChart(testName, athId) {
-  if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => showTestChart(testName, athId)).catch(() => {}); return; }
+  if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => showTestChart(testName, athId)).catch(_chartLoadFail); return; }
   const ath = DB.athletes.find(a => a.id === athId);
   if (!ath || !ath.testHistory) return;
 

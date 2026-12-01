@@ -89,7 +89,7 @@ export async function renderTeamPanel(containerId) {
   </div>
   </div>`;
   } catch (e) {
-  el.innerHTML = `<div style="color:var(--coral);font-size:12px;padding:12px">Errore caricamento team: ${e.message}</div>`;
+  el.innerHTML = `<div style="color:var(--coral);font-size:12px;padding:12px">Errore caricamento team: ${escHtml(String(e.message))}</div>`;
   }
 }
 

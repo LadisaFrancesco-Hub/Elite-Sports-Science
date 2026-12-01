@@ -150,7 +150,7 @@ export function checkAndAwardBadges(athId) {
                 earned[def.id] = new Date().toISOString().slice(0, 10);
                 newlyEarned.push(def);
             }
-        } catch (_) {}
+        } catch (e) { console.warn('[badge check]', def.id, e); }
     }
 
     // Persisti su nuovo sblocco OPPURE quando il cloud è indietro rispetto al

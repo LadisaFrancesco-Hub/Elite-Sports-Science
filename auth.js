@@ -544,6 +544,7 @@ async function _autoRestoreSession(user) {
         }
     } catch (e) {
         console.warn('Sessione trovata ma profilo non recuperato:', e);
+        toast('Connessione al profilo fallita — riprova.');
     }
 }
 

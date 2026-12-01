@@ -7,6 +7,13 @@
 import { DB, appState } from './state.js';
 import { toast, escHtml, openMo, closeMo, AX, axAreaFill, axChartOptions, ensureChartJs } from './utils.js';
 
+// Chart.js via CDN on-demand: feedback onesto una volta se il load fallisce (offline / CDN giù).
+let _chartFailNotified = false;
+function _chartLoadFail(e) {
+  console.error('[Chart.js load]', e);
+  if (!_chartFailNotified) { _chartFailNotified = true; toast('Grafici non disponibili — connessione assente.'); }
+}
+
 let nutChartAthlete = null;
 let nutChartCoach   = null;
 
@@ -91,7 +98,7 @@ export function openNutritionModal(athId) {
 // renderNutritionCard — card rapida per tab Progressi atleta
 // ─────────────────────────────────────────────────────────────
 export function renderNutritionCard(athId) {
-    if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderNutritionCard(athId)).catch(() => {}); return; }
+    if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderNutritionCard(athId)).catch(_chartLoadFail); return; }
     const el = document.getElementById('ap-nutrition');
     if (!el) return;
 
@@ -169,7 +176,7 @@ export function renderNutritionCard(athId) {
 // renderNutritionCoach — vista coach nel profilo atleta
 // ─────────────────────────────────────────────────────────────
 export function renderNutritionCoach(athId, containerId) {
-    if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderNutritionCoach(athId, containerId)).catch(() => {}); return; }
+    if (typeof window.Chart === 'undefined') { ensureChartJs().then(() => renderNutritionCoach(athId, containerId)).catch(_chartLoadFail); return; }
     const el = document.getElementById(containerId);
     if (!el) return;
 
