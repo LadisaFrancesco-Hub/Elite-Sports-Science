@@ -21,7 +21,8 @@
 
 import { DB, appState, EXERCISE_LIBRARY, KEY } from './state.js';
 import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus,
-         mesoWeekFromDate, sessionsForWeek, sessionCloudRow, messageCloudRow } from './utils.js';
+         mesoWeekFromDate, sessionsForWeek, sessionCloudRow, messageCloudRow,
+         reconcilePending } from './utils.js';
 
 
 // ─────────────────────────────────────────────────────────────
@@ -31,18 +32,14 @@ import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStat
 // 'online', ritorno in foreground e una volta dopo l'hydration. Nessun polling.
 // ─────────────────────────────────────────────────────────────
 export function reconcileUnsyncedSessions() {
-    if (!window.mySupabase || !navigator.onLine) return;
-    const pending = DB.sessions.filter(s => s._synced === false);
-    if (!pending.length) return;
-    updateCloudStatus('saving');
-    const rows = pending.map(sessionCloudRow);
-    window.mySupabase.from('sessions').upsert(rows)
-        .then(({ error }) => {
-            if (error) { console.error('[reconcile sessions]', error); updateCloudStatus('error'); return; }
-            pending.forEach(s => { s._synced = true; });
-            window.saveDB?.();
-            updateCloudStatus('cloud');
-        });
+    reconcilePending({
+        table: 'sessions',
+        collect: () => DB.sessions.filter(s => s._synced === false),
+        toRow: sessionCloudRow,
+        onEach: (s) => { s._synced = true; },
+        after: () => { window.saveDB?.(); },
+        showStatus: true,
+    });
 }
 
 
@@ -54,20 +51,21 @@ export function reconcileUnsyncedSessions() {
 // client → upsert idempotente, il realtime rimatcha per id → nessun duplicato.
 // ─────────────────────────────────────────────────────────────
 export function reconcileUnsyncedMessages() {
-    if (!window.mySupabase || !navigator.onLine || !DB.messages) return;
-    const pending = [];
-    Object.values(DB.messages).forEach(arr => {
-        if (Array.isArray(arr)) arr.forEach(m => { if (m && m._synced === false) pending.push(m); });
+    reconcilePending({
+        table: 'messages',
+        collect: () => {
+            if (!DB.messages) return [];
+            const pending = [];
+            Object.values(DB.messages).forEach(arr => {
+                if (Array.isArray(arr)) arr.forEach(m => { if (m && m._synced === false) pending.push(m); });
+            });
+            return pending;
+        },
+        toRow: messageCloudRow,
+        onEach: (m) => { m._synced = true; },
+        after: () => { window.saveDB?.(); window.updateMsgBadge?.(); },
+        showStatus: false,
     });
-    if (!pending.length) return;
-    const rows = pending.map(messageCloudRow);
-    window.mySupabase.from('messages').upsert(rows)
-        .then(({ error }) => {
-            if (error) { console.error('[reconcile messages]', error); return; }
-            pending.forEach(m => { m._synced = true; });
-            window.saveDB?.();
-            window.updateMsgBadge?.();
-        });
 }
 
 

@@ -18,7 +18,8 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { DB, appState } from './state.js';
-import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus } from './utils.js';
+import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus,
+         reconcilePending } from './utils.js';
 
 
 // ─────────────────────────────────────────────────────────────
@@ -450,17 +451,12 @@ function _applyWellnessLocal(row) {
 }
 
 export function reconcileUnsyncedWellness() {
-    if (!window.mySupabase || !navigator.onLine) return;
-    const p = _readPendingWellness();
-    const rows = Object.values(p);
-    if (!rows.length) return;
-    if (typeof updateCloudStatus === 'function') updateCloudStatus('saving');
-    window.mySupabase.from('wellness').upsert(rows)
-        .then(({ error }) => {
-            if (error) { console.error('[reconcile wellness]', error); if (typeof updateCloudStatus === 'function') updateCloudStatus('error'); return; }
-            rows.forEach(r => { _applyWellnessLocal(r); _clearPendingWellness(r.id); });
-            if (typeof updateCloudStatus === 'function') updateCloudStatus('cloud');
-        });
+    reconcilePending({
+        table: 'wellness',
+        collect: () => Object.values(_readPendingWellness()),
+        onEach: (r) => { _applyWellnessLocal(r); _clearPendingWellness(r.id); },
+        showStatus: true,
+    });
 }
 
 

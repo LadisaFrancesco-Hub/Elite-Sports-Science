@@ -631,6 +631,40 @@ export function messageCloudRow(m) {
     return row;
 }
 
+/**
+ * Scheletro condiviso delle riconciliazioni offline (sessions/messages/wellness).
+ * Centralizza il contratto comune: guard online/supabase → raccogli il pending →
+ * (opz.) status 'saving' → upsert batch → on-error console+status → on-success
+ * side-effect per-item + callback finale + (opz.) status 'cloud'. Nessun polling.
+ *
+ *  - table      : nome tabella Supabase.
+ *  - collect()  : ritorna l'array del pending (closure sul modulo chiamante → mantiene
+ *                 accesso ai privati, es. _readPendingWellness). Array vuoto = no-op.
+ *  - toRow(item): mappa item→riga cloud (default identità, per righe già cloud-shaped).
+ *  - onEach(item, row) : side-effect per elemento sincronizzato (es. _synced=true).
+ *  - after()    : callback finale (es. saveDB + updateMsgBadge).
+ *  - showStatus : se true, gestisce updateCloudStatus 'saving'/'cloud'/'error'
+ *                 (messages NON mostra lo status → false).
+ */
+export function reconcilePending({ table, collect, toRow = (x) => x, onEach, after, showStatus = false }) {
+    if (!window.mySupabase || !navigator.onLine) return;
+    const items = collect();
+    if (!items || !items.length) return;
+    if (showStatus) updateCloudStatus('saving');
+    const rows = items.map(toRow);
+    window.mySupabase.from(table).upsert(rows)
+        .then(({ error }) => {
+            if (error) {
+                console.error('[reconcile ' + table + ']', error);
+                if (showStatus) updateCloudStatus('error');
+                return;
+            }
+            if (onEach) items.forEach((it, i) => onEach(it, rows[i]));
+            if (after) after();
+            if (showStatus) updateCloudStatus('cloud');
+        });
+}
+
 // ─────────────────────────────────────────────────────────────
 // ACCESSIBILITÀ — navigazione da tastiera per i controlli non-semantici
 // I controlli cliccabili dell'app sono spesso <div>/<span> con onclick inline
