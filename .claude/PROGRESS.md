@@ -83,6 +83,38 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Accessibilità — Round 3: modali come `dialog` + focus-trap + Esc (v7.49, 2026-12-02)** — DEPLOYATO
+(commit `8500f3b`; auto-deploy non scattato → fallback `create_deployment` `dpl_9Ttg…` production;
+live `coach-os-lime.vercel.app/sw.js` = `v7.49` verificato via curl). Sotto-area scelta dal coach
+per il Round 3 (dopo tastiera+focus v7.47 e `label for=` v7.48). Problema reale verificato in
+sorgente: i **~21 modali `.mo`** non avevano **nessuna** semantica dialog né gestione focus —
+niente `role`/`aria-modal`, **nessun handler `Escape`** (grep su tutti i `.js` = 0), nessun
+focus-trap, nessun ripristino del focus. **Punto d'innesto unico**: tutti i `.mo` passano dalle
+due funzioni `openMo`/`closeMo` (`utils.js:46-47`) → tutta la logica centralizzata lì + un solo
+listener globale (schema idempotente di `initA11yControls`). **Fix**: (1) `openMo` dota il modale
+(idempotente) di `role="dialog"`+`aria-modal="true"`+nome accessibile letto dal `.mo-t` escludendo
+il `✕` (via `aria-label`, perché il ✕ vive dentro `.mo-t` e inquinerebbe `aria-labelledby`), salva
+l'apritore (`_moOpener` Map) e sposta il focus sul **primo campo** (non il ✕); `closeMo` ripristina
+il focus all'apritore. (2) Nuovo `initModalA11y()` (export, chiamato in `main.js` su
+`DOMContentLoaded` accanto a `initA11yControls`): un solo `keydown` globale → **Esc** chiude il
+modale in cima, **Tab/Shift+Tab** confinati con wrap bidirezionale. (3) `mo-confirm` (la conferma
+distruttiva reale, usata da `showConfirm`) → `role="alertdialog"`+`aria-describedby` statici in
+`index.html`. **Onestà**: `custom-confirm-modal` (`index.html:114`) è **codice morto** (nessun JS lo
+apre) → NON "fixato" (sarebbe gold-plating), corretta solo la conferma reale. **Bug reale colto dal
+gate `/code-review high`**: l'handler Esc chiamava `closeMo(id)` alla cieca → su `mo-video`
+nascondeva il modale ma l'**iframe YouTube continuava a suonare** (e `closeAnnotator` saltava il
+cleanup listener). Fix al giusto livello: Esc **clicca il `✕`** del modale (che porta già il closer
+specifico: `closeVideoModal` azzera `iframe.src`, `closeAnnotator` pulisce), fallback a `closeMo`.
+**Verifica Chromium reale**: `node --check` OK; 21 modali con `role`/`aria-modal`/nome corretti;
+`mo-confirm` resta `alertdialog`; focus entra nel primo campo e torna all'apritore; **Esc** chiude
+via ✕ (`xClicked=true`) + ripristino focus; **Tab** sull'ultimo→primo e **Shift+Tab** primo→ultimo;
+screenshot modale = regressione estetica 0 (ARIA non rende nulla → rispetta
+`[[design-taste-preferences]]`); **0 errori/0 warning** console. Nessun tocco cloud/RLS, nessuna
+migrazione. Bump asset-version 7.48→7.49 (sw.js + index.html). **Chiusa la direzione accessibilità**
+tranne 1 sotto-area: **contrasto `--dim` (#6B7480 ≈ 2.9:1) / `--muted` (#8A939E ≈ 3.5:1)**, sotto
+WCAG AA ma **tocca i colori su 280-400 elementi** → è una decisione di design (riproporre al coach a
+impatto minimo, `[[design-taste-preferences]]`).
+
 **Accessibilità — Round 2: label `for=` sugli input (v7.48, 2026-12-02)** — DEPLOYATO.
 Sotto-area scelta dal coach per il Round 2 (dopo tastiera+focus di v7.47). Problema reale: **1 sola
 `<label>` su ~136 aveva `for=`** — tutte le altre erano *sorelle* dell'input (non lo avvolgono) →
@@ -325,27 +357,27 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 3 (ripartire da qui)
+### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 4: contrasto (ripartire da qui)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
 > tematiche una per volta. **Direzione corrente = accessibilità** (scelta dal coach dopo la
 > sicurezza v7.46). **Round 1 FATTO e DEPLOYATO (v7.47)**: navigazione tastiera + `:focus-visible` +
-> skip-link. **Round 2 FATTO e DEPLOYATO (v7.48)**: label `for=` sugli input (102 collegamenti).
-> Restano **2 sotto-aree**, già mappate in sorgente.
+> skip-link. **Round 2 FATTO e DEPLOYATO (v7.48)**: label `for=` (102 collegamenti). **Round 3 FATTO
+> e DEPLOYATO (v7.49)**: modali come `dialog` + focus-trap + Esc. **Resta 1 sola sotto-area**.
 
 **Cosa fare all'apertura della prossima chat:**
-1. Far **scegliere al coach** quale sotto-area di accessibilità fare come Round 3 (non decidere da
-   solo). Candidate rimaste, dalla ricognizione già fatta:
-   - **`aria-modal="true"` + `role="dialog"` + focus-trap** sui ~20 modali/bottom-sheet *(default
-     consigliato: zero impatto visivo, valore alto per screen reader + utenti tastiera)* — zero
-     visivo, media complessità JS (gestione focus-trap, Esc, restore focus all'elemento che ha aperto
-     il modale). Riusare lo stile di `initA11yControls()` in `utils.js` come pattern.
-   - **Contrasto**: `--dim` (#6B7480 ≈ 2.9:1 su `--bg`, sotto WCAG AA) in `styles.css` — **tocca i
-     colori** → è una **decisione di design** (ricordare `[[design-taste-preferences]]`: il coach
-     rifiuta alterazioni estetiche, proporre opzione a impatto minimo).
+1. Resta **solo il contrasto colori** — **far decidere al coach** se affrontarlo o chiudere qui la
+   direzione accessibilità (è l'unica sotto-area che **tocca l'estetica**):
+   - **Contrasto**: `--dim` (#6B7480 ≈ 2.9:1 su `--bg`) e `--muted` (#8A939E ≈ 3.5:1), entrambi
+     **sotto WCAG AA** (4.5:1), in `styles.css`. **Tocca i colori su 280-400 elementi** (coach +
+     atleta, token condivisi, nessun tema scoped) → è una **decisione di design**. Ricordare
+     `[[design-taste-preferences]]`: il coach rifiuta alterazioni estetiche → proporre l'opzione a
+     impatto minimo (es. alzare solo di qualche punto mantenendo la gerarchia visiva, o un tier
+     intermedio per i soli testi strutturali critici), con screenshot before/after per il suo ok.
 2. **Motore audit** = agent `ecc:a11y-architect` sulla sotto-area scelta; poi triage onesto (veri
    vs falsi positivi), fix chirurgici, **verifica in Chromium reale** (0 errori console + prova
-   funzionale + screenshot regressione-zero).
-3. **Gate fisso pre-deploy** = `/code-review high` sul diff. Niente cloud toccato in queste aree →
+   funzionale + screenshot). NB: qui lo screenshot serve a **mostrare** il cambio estetico al coach,
+   non a provare regressione-zero (il contrasto per definizione cambia i colori).
+3. **Gate fisso pre-deploy** = `/code-review high` sul diff. Niente cloud toccato in quest'area →
    nessun e2e RLS necessario (usarlo solo se un round tocca Supabase, `[[supabase-rls-e2e-technique]]`).
 4. **Deploy solo dopo ok coach**: bump asset-version `sw.js`+`index.html`, commit (trailer
    co-author), push; **l'auto-deploy GitHub spesso NON scatta** → fallback `create_deployment`
