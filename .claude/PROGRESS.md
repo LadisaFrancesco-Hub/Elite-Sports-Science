@@ -303,6 +303,37 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
+### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 2 (ripartire da qui)
+> Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
+> tematiche una per volta. **Direzione corrente = accessibilità** (scelta dal coach dopo la
+> sicurezza v7.46). **Round 1 FATTO e DEPLOYATO (v7.47)**: navigazione tastiera + `:focus-visible` +
+> skip-link. Mancano 3 sotto-aree, già mappate in sorgente in questa sessione.
+
+**Cosa fare all'apertura della prossima chat:**
+1. Far **scegliere al coach** quale sotto-area di accessibilità fare come Round 2 (non decidere da
+   solo). Candidate, dalla ricognizione già fatta:
+   - **Label `for=`/`id` sugli input** *(default consigliato: zero impatto visivo, alto valore
+     screen reader)* — oggi solo **1 label su 136** è collegata; input di login/wellness/onboarding/
+     calcolatori hanno solo `placeholder`. Si aggiunge `for=` alle label i cui input hanno già `id`.
+   - **`aria-modal="true"` + `role="dialog"` + focus-trap** sui ~20 modali/bottom-sheet (zero visivo,
+     media complessità JS).
+   - **Contrasto**: `--dim` (#6B7480 ≈ 2.9:1 su `--bg`, sotto WCAG AA) in `styles.css` — **tocca i
+     colori** → è una **decisione di design** (ricordare `[[design-taste-preferences]]`: il coach
+     rifiuta alterazioni estetiche, proporre opzione a impatto minimo).
+2. **Motore audit** = agent `ecc:a11y-architect` sulla sotto-area scelta; poi triage onesto (veri
+   vs falsi positivi), fix chirurgici, **verifica in Chromium reale** (0 errori console + prova
+   funzionale + screenshot regressione-zero).
+3. **Gate fisso pre-deploy** = `/code-review high` sul diff. Niente cloud toccato in queste aree →
+   nessun e2e RLS necessario (usarlo solo se un round tocca Supabase, `[[supabase-rls-e2e-technique]]`).
+4. **Deploy solo dopo ok coach**: bump asset-version `sw.js`+`index.html`, commit (trailer
+   co-author), push; **l'auto-deploy GitHub spesso NON scatta** → fallback `create_deployment`
+   (production, sha di HEAD) e verifica live `curl …/sw.js` (`[[vercel-deploy-reference]]`).
+
+> Dopo aver chiuso tutte le sotto-aree di accessibilità, le **prossime direzioni ECC** (far
+> riscegliere al coach): correttezza analytics, performance/peso (app.js 7159 righe), refactor/dedup
+> (3 `reconcile*` ~75% identici), correttezza DB/RLS. Vedi il piano
+> `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
+
 ### ⚖️ Follow-up legali/compliance (DA FARE PRIMA DI RIATTIVARE LA VENDITA)
 > Contesto: audit legale 2026-10-05 → prima fase fix **deployata in prod (v7.06)**. Queste sono le voci **non-tecniche** rimaste, fuori dal controllo del codice. Finché non sono chiuse, i piani a pagamento restano "IN ARRIVO" e il checkout Stripe è disabilitato.
 1. **P.IVA + dati fiscali** (BLOCCANTE per vendere): aprire P.IVA, poi pubblicare denominazione, indirizzo/sede, P.IVA ed eventuale REA nei footer + in `terms.html` (c'è già un placeholder "dati fiscali da inserire"). Senza, vietato vendere con continuità (D.Lgs. 70/2003 art. 7; D.P.R. 633/1972).
