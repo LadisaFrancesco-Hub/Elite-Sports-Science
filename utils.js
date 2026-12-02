@@ -43,8 +43,107 @@ export function toast(msg, opts = {}) {
     t._hideTimer = setTimeout(() => t.classList.remove('show'), opts.duration || 2500);
 }
 
-export function openMo(id)  { document.getElementById(id).classList.add('show'); }
-export function closeMo(id) { document.getElementById(id).classList.remove('show'); }
+// ─────────────────────────────────────────────────────────────
+// MODALI — accessibilità (dialog + focus-trap). Tutti i .mo passano
+// da qui: centralizziamo role/aria-modal/nome, lo spostamento del focus
+// all'apertura e il ripristino alla chiusura. Esc + trap del Tab vivono
+// in un unico listener globale (initModalA11y). Impatto visivo zero.
+// ─────────────────────────────────────────────────────────────
+const _FOCUSABLE_SEL = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const _moOpener = new Map();   // id modale → elemento che lo ha aperto (per ripristino focus)
+
+// Elementi focusabili e visibili dentro un contenitore.
+function _focusables(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(_FOCUSABLE_SEL))
+        .filter(el => el.offsetParent !== null || el === document.activeElement);
+}
+
+// Idempotente: dota il .mo di semantica dialog + nome accessibile (dal .mo-t,
+// escludendo il bottone ✕). role preesistente (es. alertdialog) rispettato.
+function _ensureModalA11y(el) {
+    if (!el) return;
+    if (!el.hasAttribute('role'))        el.setAttribute('role', 'dialog');
+    if (!el.hasAttribute('aria-modal'))  el.setAttribute('aria-modal', 'true');
+    if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+        const t = el.querySelector('.mo-t');
+        if (t) {
+            // testo del titolo senza il ✕: concateno solo i text node diretti.
+            let name = '';
+            t.childNodes.forEach(n => { if (n.nodeType === 3) name += n.textContent; });
+            name = name.trim();
+            if (name) el.setAttribute('aria-label', name);
+        }
+    }
+}
+
+export function openMo(id)  {
+    const el = document.getElementById(id);
+    if (!el) return;
+    _moOpener.set(id, document.activeElement);
+    _ensureModalA11y(el);
+    el.classList.add('show');
+    // porta il focus dentro: primo focusabile della box escluso il ✕, poi la box.
+    const box = el.querySelector('.mo-box') || el;
+    const first = _focusables(box).find(f => !f.classList.contains('mo-x'));
+    if (first) { try { first.focus(); } catch (_) {} }
+    else { box.setAttribute('tabindex', '-1'); try { box.focus(); } catch (_) {} }
+}
+export function closeMo(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
+    const opener = _moOpener.get(id);
+    _moOpener.delete(id);
+    // ripristina il focus all'elemento che aveva aperto il modale (se ancora nel DOM).
+    if (opener && document.contains(opener)) { try { opener.focus(); } catch (_) {} }
+}
+
+// Modale .mo attualmente in cima (ultimo visibile nel DOM order).
+function _topMo() {
+    const open = Array.from(document.querySelectorAll('.mo.show'));
+    return open.length ? open[open.length - 1] : null;
+}
+
+// Un solo listener globale: Esc chiude il modale in cima; Tab confina il
+// focus al suo interno. Idempotente (schema di initA11yControls).
+export function initModalA11y() {
+    if (window._modalA11yInit) return;
+    window._modalA11yInit = true;
+
+    document.addEventListener('keydown', e => {
+        const mo = _topMo();
+        if (!mo) return;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            // Clicca il ✕ del modale: porta già il closer specifico (es.
+            // closeVideoModal azzera l'iframe, closeAnnotator pulisce i listener).
+            // Fallback a closeMo per i modali senza bottone di chiusura.
+            const x = mo.querySelector('.mo-x');
+            if (x) x.click(); else closeMo(mo.id);
+            return;
+        }
+        if (e.key !== 'Tab') return;
+
+        const box = mo.querySelector('.mo-box') || mo;
+        const items = _focusables(box);
+        if (!items.length) { e.preventDefault(); return; }
+        const firstEl = items[0];
+        const lastEl  = items[items.length - 1];
+        const active  = document.activeElement;
+
+        if (!box.contains(active)) {           // focus sfuggito fuori → riportalo dentro
+            e.preventDefault();
+            firstEl.focus();
+        } else if (e.shiftKey && active === firstEl) {
+            e.preventDefault();
+            lastEl.focus();
+        } else if (!e.shiftKey && active === lastEl) {
+            e.preventDefault();
+            firstEl.focus();
+        }
+    });
+}
 
 // ─────────────────────────────────────────────────────────────
 // CHART.JS — lazy loader.

@@ -78,7 +78,7 @@ import { saveDB, seed, clearDemoData, go, toggleMobileMenu, renderWeekWidget,
          toggleStoCard, loadMoreSto, dismissOnboarding,
          generateAiBriefing, copyAiBriefing } from './app.js';
 
-import { uid, openMo, closeMo, initA11yControls } from './utils.js';
+import { uid, openMo, closeMo, initA11yControls, initModalA11y } from './utils.js';
 import { appState, DB, replaceDB } from './state.js';
 import { checkAndAwardBadges, renderBadgesSection } from './badges.js';
 import { renderNutritionCard, openNutritionModal, saveNutritionLog, saveNutritionTargets } from './nutrition.js';
@@ -329,6 +329,7 @@ async function _bootstrap() {
 // (non dipende da initApp/Supabase): i controlli statici esistono già a DOM pronto.
 function _initA11y() {
     try { initA11yControls(); } catch (e) { console.warn('[CoachOS] a11y init:', e); }
+    try { initModalA11y(); }   catch (e) { console.warn('[CoachOS] modal a11y init:', e); }
 }
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _initA11y);
