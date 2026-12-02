@@ -83,6 +83,28 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Accessibilità — Round 4: contrasto colori AA/3:1 (v7.50, 2026-12-02)** — DEPLOYATO
+(commit `3c70806`; auto-deploy non scattato → fallback `create_deployment` `dpl_2Q1W…` production;
+live `coach-os-lime.vercel.app/sw.js` = `v7.50` + `styles.css` coi nuovi token verificati via curl).
+**Ultima sotto-area accessibilità** (l'unica che tocca l'estetica) → scelta dal coach "impatto
+minimo". **Audit onesto di persona** (calcolo WCAG preciso in Node, non le stime del PROGRESS):
+contraddetto il PROGRESS stesso → `--muted` (#8A939E) è in realtà **già AA ovunque** (5.2–6.3:1,
+la stima "3.5:1" era errata) → **non toccato** (evitato gold-plating + flattening gerarchia,
+`[[design-taste-preferences]]`). Veri token sotto-AA: `--dim` (3.4–4.1), `--dim2` (2.9–3.5), `--dim3`
+(2.1–2.6), tutti definiti **solo in `:root`** di `styles.css` (una fonte di verità). **Vincolo
+strutturale onesto**: con 4 livelli di grigio non si possono portare *tutti* a 4.5 senza fonderli in
+un unico tono → `--dim` (#6B7480→**#808A96**, testo secondario leggibile) = **AA pieno** (4.6–5.6:1);
+`--dim2` (#5E6873→**#6C7784**) e `--dim3` (#4C555F→**#5E6975**, micro-label mono 9-11px + separatori
+decorativi) = **soglia UI/large 3:1**, mantenendo la gerarchia `muted>dim>dim2>dim3`. **Gate
+`/code-review high`: nessun finding** — verificato via grep che nessun token `dim*` è usato come
+`background`/`fill` (solo text-color + 2 border-left) → schiarirli **migliora** soltanto il contrasto,
+zero regressioni possibili. **Verifica Chromium reale**: swatch before/after mostrato al coach per l'ok
+(qui lo screenshot serve a *mostrare* il cambio, non a provare regressione-zero); valori render
+computati = nuovi token; contrasti ricalcolati in-page; **0 errori/0 warning** console. Nessun tocco
+cloud/RLS. Bump asset-version 7.49→7.50 (sw.js + index.html). **CHIUSA l'intera direzione
+accessibilità** (Round 1-4: tastiera+focus, label `for=`, dialog+focus-trap, contrasto) → prossima
+sessione ECC = **far riscegliere al coach una nuova direzione**.
+
 **Accessibilità — Round 3: modali come `dialog` + focus-trap + Esc (v7.49, 2026-12-02)** — DEPLOYATO
 (commit `8500f3b`; auto-deploy non scattato → fallback `create_deployment` `dpl_9Ttg…` production;
 live `coach-os-lime.vercel.app/sw.js` = `v7.49` verificato via curl). Sotto-area scelta dal coach
@@ -357,36 +379,32 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 4: contrasto (ripartire da qui)
+### ▶️ PROSSIMA SESSIONE ECC — scegliere una NUOVA direzione (accessibilità CHIUSA)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
-> tematiche una per volta. **Direzione corrente = accessibilità** (scelta dal coach dopo la
-> sicurezza v7.46). **Round 1 FATTO e DEPLOYATO (v7.47)**: navigazione tastiera + `:focus-visible` +
-> skip-link. **Round 2 FATTO e DEPLOYATO (v7.48)**: label `for=` (102 collegamenti). **Round 3 FATTO
-> e DEPLOYATO (v7.49)**: modali come `dialog` + focus-trap + Esc. **Resta 1 sola sotto-area**.
+> tematiche una per volta. **Direzione accessibilità COMPLETATA e CHIUSA** (scelta dal coach dopo la
+> sicurezza v7.46): Round 1 tastiera+focus+skip-link (v7.47), Round 2 label `for=` (v7.48), Round 3
+> modali `dialog`+focus-trap+Esc (v7.49), Round 4 contrasto AA/3:1 (v7.50). Tutti deployati e verificati.
 
 **Cosa fare all'apertura della prossima chat:**
-1. Resta **solo il contrasto colori** — **far decidere al coach** se affrontarlo o chiudere qui la
-   direzione accessibilità (è l'unica sotto-area che **tocca l'estetica**):
-   - **Contrasto**: `--dim` (#6B7480 ≈ 2.9:1 su `--bg`) e `--muted` (#8A939E ≈ 3.5:1), entrambi
-     **sotto WCAG AA** (4.5:1), in `styles.css`. **Tocca i colori su 280-400 elementi** (coach +
-     atleta, token condivisi, nessun tema scoped) → è una **decisione di design**. Ricordare
-     `[[design-taste-preferences]]`: il coach rifiuta alterazioni estetiche → proporre l'opzione a
-     impatto minimo (es. alzare solo di qualche punto mantenendo la gerarchia visiva, o un tier
-     intermedio per i soli testi strutturali critici), con screenshot before/after per il suo ok.
-2. **Motore audit** = agent `ecc:a11y-architect` sulla sotto-area scelta; poi triage onesto (veri
-   vs falsi positivi), fix chirurgici, **verifica in Chromium reale** (0 errori console + prova
-   funzionale + screenshot). NB: qui lo screenshot serve a **mostrare** il cambio estetico al coach,
-   non a provare regressione-zero (il contrasto per definizione cambia i colori).
-3. **Gate fisso pre-deploy** = `/code-review high` sul diff. Niente cloud toccato in quest'area →
-   nessun e2e RLS necessario (usarlo solo se un round tocca Supabase, `[[supabase-rls-e2e-technique]]`).
+1. **Far riscegliere al coach una nuova direzione ECC** (le statistiche sono il differenziatore →
+   buoni candidati): **correttezza analytics** (altri round di rifinitura calcoli); **performance/peso**
+   (app.js ~7159 righe); **refactor/dedup** (3 `reconcile*` ~75% identici — `reconcileUnsyncedSessions`
+   /`Messages`/`Wellness`); **correttezza DB/RLS**. Vedi il piano
+   `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
+2. **Motore audit** = agent ECC pertinente alla direzione (es. `ecc:code-reviewer`,
+   `ecc:performance-optimizer`, `ecc:database-reviewer`) + Explore; poi **triage onesto** (veri vs
+   falsi positivi, verificati di persona nel codice — vedi come il Round 4 ha scoperto che `--muted`
+   era un falso positivo del PROGRESS), fix chirurgici, **verifica in Chromium reale** (0 errori
+   console + prova funzionale/numerica + screenshot a regressione-zero dove l'estetica non cambia).
+3. **Gate fisso pre-deploy** = `/code-review high` sul diff. Se un round tocca Supabase →
+   **e2e RLS loggato** (`[[supabase-rls-e2e-technique]]`), altrimenti non necessario.
 4. **Deploy solo dopo ok coach**: bump asset-version `sw.js`+`index.html`, commit (trailer
    co-author), push; **l'auto-deploy GitHub spesso NON scatta** → fallback `create_deployment`
    (production, sha di HEAD) e verifica live `curl …/sw.js` (`[[vercel-deploy-reference]]`).
 
-> Dopo aver chiuso tutte le sotto-aree di accessibilità, le **prossime direzioni ECC** (far
-> riscegliere al coach): correttezza analytics, performance/peso (app.js 7159 righe), refactor/dedup
-> (3 `reconcile*` ~75% identici), correttezza DB/RLS. Vedi il piano
-> `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
+> Nota contrasto (per memoria): l'EAA (voce #6 sotto) sui "~200 low-contrast" è ora in gran parte
+> coperta dal Round 4 (token `--dim/--dim2/--dim3` alzati). Restano eventuali contrasti puntuali su
+> colori semantici (amber/coral su sfondi scuri) se un domani serve conformità EAA piena.
 
 ### ⚖️ Follow-up legali/compliance (DA FARE PRIMA DI RIATTIVARE LA VENDITA)
 > Contesto: audit legale 2026-10-05 → prima fase fix **deployata in prod (v7.06)**. Queste sono le voci **non-tecniche** rimaste, fuori dal controllo del codice. Finché non sono chiuse, i piani a pagamento restano "IN ARRIVO" e il checkout Stripe è disabilitato.
