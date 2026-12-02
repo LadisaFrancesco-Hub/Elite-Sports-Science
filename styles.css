@@ -36,10 +36,10 @@
   /* Typography */
   --text:     #E6E9ED;
   --text2:    #C9CFD7;
-  --muted:    #8A939E;
-  --dim:      #6B7480;
-  --dim2:     #5E6873;
-  --dim3:     #4C555F;
+  --muted:    #8A939E;   /* AA già conforme (5.2–6.3:1) */
+  --dim:      #808A96;   /* a11y R4: 6B7480→808A96, AA pieno (4.6–5.6:1) */
+  --dim2:     #6C7784;   /* a11y R4: 5E6873→6C7784, soglia UI 3:1 (micro-label) */
+  --dim3:     #5E6975;   /* a11y R4: 4C555F→5E6975, soglia UI 3:1 (chrome decorativo) */
   --mono-dim: #9AA3AE;
   --fm:    'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
   --fh:    'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
