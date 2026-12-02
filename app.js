@@ -4028,24 +4028,24 @@ export function openProgressionModal(index) {
   <div style="background:var(--s2);border:1px solid var(--border);padding:10px;border-radius:8px;margin-bottom:6px;">
   <span style="font-size:11px;color:var(--teal);font-weight:700;display:block;margin-bottom:6px;">SETTIMANA ${w}</span>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-  <div><label class="fl">Set</label><input type="number" id="p-set-${w}" value="${p.set}"></div>
-  <div><label class="fl">Rep</label><input type="text" id="p-rep-${w}" value="${escHtml(String(p.rep ?? ''))}"></div>
-  <div><label class="fl">Kg</label><input type="text" id="p-kg-${w}" value="${escHtml(String(p.kg ?? ex.kg ?? ''))}"></div>
+  <div><label class="fl" for="p-set-${w}">Set</label><input type="number" id="p-set-${w}" value="${p.set}"></div>
+  <div><label class="fl" for="p-rep-${w}">Rep</label><input type="text" id="p-rep-${w}" value="${escHtml(String(p.rep ?? ''))}"></div>
+  <div><label class="fl" for="p-kg-${w}">Kg</label><input type="text" id="p-kg-${w}" value="${escHtml(String(p.kg ?? ex.kg ?? ''))}"></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-top:6px;">
-  <div><label class="fl">RIR</label><input type="text" id="p-rir-${w}" value="${escHtml(String(p.rir ?? ''))}" placeholder="—"></div>
-  <div><label class="fl">TUT</label><input type="text" id="p-tut-${w}" value="${escHtml(String(p.tut ?? ''))}" placeholder="es. 3-1-2-0"></div>
+  <div><label class="fl" for="p-rir-${w}">RIR</label><input type="text" id="p-rir-${w}" value="${escHtml(String(p.rir ?? ''))}" placeholder="—"></div>
+  <div><label class="fl" for="p-tut-${w}">TUT</label><input type="text" id="p-tut-${w}" value="${escHtml(String(p.tut ?? ''))}" placeholder="es. 3-1-2-0"></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
   <div>
-  <label class="fl">Tecnica d'intensità</label>
+  <label class="fl" for="p-tech-${w}">Tecnica d'intensità</label>
   <select id="p-tech-${w}" onchange="(function(s){var t=document.getElementById('p-techset-${w}');if(t)t.disabled=!s.value;})(this)">
   <option value="">— nessuna —</option>
   ${INTENSITY_TECHNIQUES.map(t => `<option value="${t.code}"${p.tech === t.code ? ' selected' : ''}>${t.label}</option>`).join('')}
   </select>
   </div>
   <div>
-  <label class="fl">Su quale serie</label>
+  <label class="fl" for="p-techset-${w}">Su quale serie</label>
   <select id="p-techset-${w}"${p.tech ? '' : ' disabled'}>
   ${_techSetOptions(p.set, p.techSet)}
   </select>

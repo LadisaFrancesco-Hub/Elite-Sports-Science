@@ -140,7 +140,7 @@
   </div>
   <div style="color: #4b5563; font-size: 12px; margin-bottom: 28px; letter-spacing: 0.05em;">Accedi per continuare</div>
   <div id="login-step-code">
-  <label id="lbl-login-code" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;">Codice Accesso Atleta</label>
+  <label id="lbl-login-code" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;" for="input-login-code">Codice Accesso Atleta</label>
   <input type="text" id="input-login-code" placeholder="Inserisci il tuo codice" style="width:100%; padding:12px 16px; background:#1f2937; border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff; font-size:15px; margin-bottom: 20px; outline:none; box-sizing:border-box;" oninput="_clearLoginErr('err-code')" onkeydown="if(event.key==='Enter')handleLoginStepCode()">
   <div class="login-err" id="err-code"></div>
   <button id="btn-login-code" onclick="handleLoginStepCode()" style="width:100%; padding:14px; background:#f97316; border:none; border-radius:8px; color:#0a0f1d; font-weight:700; font-size:15px; cursor:pointer; transition:background 0.2s;">Accedi</button>
@@ -180,9 +180,9 @@
   <button onclick="backToCodeStep()" style="width:100%; margin-top:10px; padding:10px; background:transparent; border:none; color:#6b7280; font-size:13px; cursor:pointer;">← Torna indietro</button>
   </div>
   <div id="login-step-admin" style="display:none;">
-  <label id="lbl-admin-email" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;">Email Coach</label>
+  <label id="lbl-admin-email" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;" for="input-admin-email">Email Coach</label>
   <input type="email" id="input-admin-email" placeholder="coach@elitesport.com" style="width:100%; padding:12px 16px; background:#1f2937; border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff; font-size:15px; margin-bottom: 15px; outline:none; box-sizing:border-box;" oninput="_clearLoginErr('err-admin')">
-  <label id="lbl-admin-pass" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;">Password</label>
+  <label id="lbl-admin-pass" style="display:block; text-align:left; color:#9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;" for="input-admin-password">Password</label>
   <input type="password" id="input-admin-password" placeholder="••••••••" style="width:100%; padding:12px 16px; background:#1f2937; border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff; font-size:15px; margin-bottom: 20px; outline:none; box-sizing:border-box;" oninput="_clearLoginErr('err-admin')" onkeydown="if(event.key==='Enter')handleLoginAdmin()">
   <div class="login-err" id="err-admin"></div>
   <button id="btn-login-admin" onclick="handleLoginAdmin()" style="width:100%; padding:14px; background:#f97316; border:none; border-radius:8px; color:#0a0f1d; font-weight:700; font-size:15px; cursor:pointer; transition:background 0.2s;">Accedi come Coach</button>
@@ -233,7 +233,7 @@
 <div class="mo-box">
   <div class="mo-t">Feedback Sessione <button class="mo-x" onclick="closeMo('mo-reply')">✕</button></div>
   <div class="fg">
-  <label class="fl">Note atleta</label>
+  <label class="fl" for="mr-reply">Note atleta</label>
   <div id="mr-notes" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--purple);min-height:60px;white-space:pre-wrap;line-height:1.5;"></div>
   </div>
   <div id="mr-rpe-compare" style="display:none;margin-top:4px;"></div>
@@ -255,15 +255,15 @@
 <div class="mo" id="mo-sess">
 <div class="mo-box">
   <div class="mo-t">Aggiungi sessione <button class="mo-x" onclick="closeMo('mo-sess')">✕</button></div>
-  <div class="fr"><div class="fg"><label class="fl">Atleta</label><select id="ms-ath" onchange="updateModalSessions()"></select></div><div class="fg"><label class="fl">Data</label><input type="date" id="ms-date"></div></div>
-  <div class="fr3"><div class="fg"><label class="fl">Sessione</label><select id="ms-sess"></select></div><div class="fg"><label class="fl">Settimana</label><input type="number" id="ms-week" min="1" max="52" value="1"></div><div class="fg"><label class="fl">Fase</label><select id="ms-phase"><option>Accumulo</option><option>Intensificazione</option><option>Picco</option><option>Scarico</option></select></div></div>
-  <div class="fr"><div class="fg"><label class="fl">Volume kg</label><input type="number" id="ms-vol" placeholder="4500"></div><div class="fg"><label class="fl">Set lavorativi</label><input type="number" id="ms-sets" placeholder="15"></div></div>
-  <div class="fr"><div class="fg"><label class="fl">Readiness pre (0-100)</label><input type="number" id="ms-r" min="0" max="100" placeholder="78"></div><div class="fg"><label class="fl">RPE (6-10)</label><input type="number" id="ms-rpe" min="6" max="10" step=".5" placeholder="7"></div></div>
-  <div class="fr"><div class="fg"><label class="fl">Qualità (1-5)</label><input type="number" id="ms-q" min="1" max="5" placeholder="4"></div><div class="fg"><label class="fl">Intensità %1RM</label><input type="number" id="ms-int" placeholder="73"></div></div>
-  <div class="fg"><label class="fl">DOMS</label><input type="text" id="ms-doms" placeholder="Petto · Spalle"></div>
-  <div class="fg"><label class="fl">Flag</label><input type="text" id="ms-flag" placeholder="Dolore / Carico alto / ..."></div>
-  <div class="fg"><label class="fl">Note atleta</label><textarea id="ms-notes" placeholder="Osservazioni tecnica..."></textarea></div>
-  <div class="fg"><label class="fl">Risposta coach</label><textarea id="ms-reply" placeholder="Feedback..."></textarea></div>
+  <div class="fr"><div class="fg"><label class="fl" for="ms-ath">Atleta</label><select id="ms-ath" onchange="updateModalSessions()"></select></div><div class="fg"><label class="fl" for="ms-date">Data</label><input type="date" id="ms-date"></div></div>
+  <div class="fr3"><div class="fg"><label class="fl" for="ms-sess">Sessione</label><select id="ms-sess"></select></div><div class="fg"><label class="fl" for="ms-week">Settimana</label><input type="number" id="ms-week" min="1" max="52" value="1"></div><div class="fg"><label class="fl" for="ms-phase">Fase</label><select id="ms-phase"><option>Accumulo</option><option>Intensificazione</option><option>Picco</option><option>Scarico</option></select></div></div>
+  <div class="fr"><div class="fg"><label class="fl" for="ms-vol">Volume kg</label><input type="number" id="ms-vol" placeholder="4500"></div><div class="fg"><label class="fl" for="ms-sets">Set lavorativi</label><input type="number" id="ms-sets" placeholder="15"></div></div>
+  <div class="fr"><div class="fg"><label class="fl" for="ms-r">Readiness pre (0-100)</label><input type="number" id="ms-r" min="0" max="100" placeholder="78"></div><div class="fg"><label class="fl" for="ms-rpe">RPE (6-10)</label><input type="number" id="ms-rpe" min="6" max="10" step=".5" placeholder="7"></div></div>
+  <div class="fr"><div class="fg"><label class="fl" for="ms-q">Qualità (1-5)</label><input type="number" id="ms-q" min="1" max="5" placeholder="4"></div><div class="fg"><label class="fl" for="ms-int">Intensità %1RM</label><input type="number" id="ms-int" placeholder="73"></div></div>
+  <div class="fg"><label class="fl" for="ms-doms">DOMS</label><input type="text" id="ms-doms" placeholder="Petto · Spalle"></div>
+  <div class="fg"><label class="fl" for="ms-flag">Flag</label><input type="text" id="ms-flag" placeholder="Dolore / Carico alto / ..."></div>
+  <div class="fg"><label class="fl" for="ms-notes">Note atleta</label><textarea id="ms-notes" placeholder="Osservazioni tecnica..."></textarea></div>
+  <div class="fg"><label class="fl" for="ms-reply">Risposta coach</label><textarea id="ms-reply" placeholder="Feedback..."></textarea></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
   <button class="btn btn-g" onclick="closeMo('mo-sess')">Annulla</button>
   <button class="btn btn-p" onclick="saveSess()">Salva</button>
@@ -275,20 +275,20 @@
 <div class="mo-box">
   <div class="mo-t">Nuovo atleta <button class="mo-x" onclick="closeMo('mo-ath')">✕</button></div>
   <div class="fr">
-  <div class="fg"><label class="fl">Nome completo</label><input type="text" id="ma-name" placeholder="Mario Rossi"></div>
-  <div class="fg"><label class="fl">Livello</label><select id="ma-lvl"><option>Principiante</option><option>Intermedio</option><option selected>Intermedio avanzato</option><option>Avanzato</option></select></div>
+  <div class="fg"><label class="fl" for="ma-name">Nome completo</label><input type="text" id="ma-name" placeholder="Mario Rossi"></div>
+  <div class="fg"><label class="fl" for="ma-lvl">Livello</label><select id="ma-lvl"><option>Principiante</option><option>Intermedio</option><option selected>Intermedio avanzato</option><option>Avanzato</option></select></div>
   </div>
-  <div class="fg"><label class="fl">Email atleta <span style="color:#94a3b8;font-size:10px;">— opzionale, la imposta l'atleta al primo accesso</span></label><input type="email" id="ma-email" placeholder="Facoltativa"></div>
+  <div class="fg"><label class="fl" for="ma-email">Email atleta <span style="color:#94a3b8;font-size:10px;">— opzionale, la imposta l'atleta al primo accesso</span></label><input type="email" id="ma-email" placeholder="Facoltativa"></div>
   <div class="fr">
-  <div class="fg"><label class="fl">Obiettivo</label><select id="ma-goal"><option>Performance Atletica</option><option>Riabilitazione</option><option>Mobilità</option><option>Ipertrofia</option><option>Forza</option><option>Potenza</option></select></div>
-  <div class="fg"><label class="fl">Sessioni/settimana</label><select id="ma-freq"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></div>
+  <div class="fg"><label class="fl" for="ma-goal">Obiettivo</label><select id="ma-goal"><option>Performance Atletica</option><option>Riabilitazione</option><option>Mobilità</option><option>Ipertrofia</option><option>Forza</option><option>Potenza</option></select></div>
+  <div class="fg"><label class="fl" for="ma-freq">Sessioni/settimana</label><select id="ma-freq"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></div>
   </div>
   <div class="fr3">
-  <div class="fg"><label class="fl">Altezza (cm)</label><input type="number" id="ma-h" placeholder="180"></div>
-  <div class="fg"><label class="fl">Peso iniziale (kg)</label><input type="number" id="ma-w" placeholder="75"></div>
-  <div class="fg"><label class="fl">BF iniziale (%)</label><input type="number" id="ma-bf" placeholder="12"></div>
+  <div class="fg"><label class="fl" for="ma-h">Altezza (cm)</label><input type="number" id="ma-h" placeholder="180"></div>
+  <div class="fg"><label class="fl" for="ma-w">Peso iniziale (kg)</label><input type="number" id="ma-w" placeholder="75"></div>
+  <div class="fg"><label class="fl" for="ma-bf">BF iniziale (%)</label><input type="number" id="ma-bf" placeholder="12"></div>
   </div>
-  <div class="fg"><label class="fl">Note Antropometriche / Infortuni</label><textarea id="ma-notes" placeholder="Storico infortuni, note d'interesse..."></textarea></div>
+  <div class="fg"><label class="fl" for="ma-notes">Note Antropometriche / Infortuni</label><textarea id="ma-notes" placeholder="Storico infortuni, note d'interesse..."></textarea></div>
   <label style="display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--text);cursor:pointer;margin:4px 0 4px">
   <input type="checkbox" id="ma-reminder" class="cbx" checked>
   <span>Promemoria allenamento <span style="color:var(--dim)">— l'atleta riceve una notifica push nei giorni di allenamento programmati. Puoi disattivarlo per chi non lo gradisce.</span></span>
@@ -336,7 +336,7 @@
 <div class="mo-box" style="max-width:440px">
   <div class="mo-t">Archivia mesociclo <button class="mo-x" onclick="closeMo('mo-meso-arch')">✕</button></div>
   <div id="mma-info" style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5"></div>
-  <div class="fg"><label class="fl">Nome nuovo mesociclo</label><input type="text" id="mma-name" placeholder="Meso 2"></div>
+  <div class="fg"><label class="fl" for="mma-name">Nome nuovo mesociclo</label><input type="text" id="mma-name" placeholder="Meso 2"></div>
   <div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;background:var(--s1);border-radius:8px;cursor:pointer" onclick="document.getElementById('mma-keep').click()">
   <input type="checkbox" id="mma-keep" checked style="width:16px;height:16px;accent-color:var(--teal)" onclick="event.stopPropagation()">
   <label for="mma-keep" style="font-size:13px;color:var(--text);cursor:pointer">Usa le sessioni correnti come punto di partenza</label>
@@ -352,8 +352,8 @@
 <div class="mo-box">
   <div class="mo-t">Genera app atleta <button class="mo-x" onclick="closeMo('mo-exp')">✕</button></div>
   <div class="exp-info" id="exp-info"></div>
-  <div class="fg"><label class="fl">Scegli atleta</label><select id="exp-ath" onchange="updateExpInfo()"></select></div>
-  <div class="fg"><label class="fl">Nota coach (opzionale — appare nell'app)</label><textarea id="exp-note" placeholder="Focus tecnico di questa settimana..."></textarea></div>
+  <div class="fg"><label class="fl" for="exp-ath">Scegli atleta</label><select id="exp-ath" onchange="updateExpInfo()"></select></div>
+  <div class="fg"><label class="fl" for="exp-note">Nota coach (opzionale — appare nell'app)</label><textarea id="exp-note" placeholder="Focus tecnico di questa settimana..."></textarea></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
   <button class="btn btn-g" onclick="closeMo('mo-exp')">Annulla</button>
   <button class="btn btn-p" onclick="doExport()"> Scarica app atleta</button>
@@ -449,11 +449,11 @@
   <div id="rl-normal-section">
   <div class="fr">
   <div class="fg">
-  <label class="fl" style="color:var(--text)">Rep Eseguite</label>
+  <label class="fl" style="color:var(--text)" for="rl-rep">Rep Eseguite</label>
   <input type="number" id="rl-rep" inputmode="numeric" style="font-size:24px; text-align:center; font-weight:800; color:var(--purple); padding:15px;">
   </div>
   <div class="fg">
-  <label class="fl" style="color:var(--text)">Kg Sollevati</label>
+  <label class="fl" style="color:var(--text)" for="rl-kg">Kg Sollevati</label>
   <input type="number" id="rl-kg" step="0.5" inputmode="decimal" style="font-size:24px; text-align:center; font-weight:800; color:var(--purple); padding:15px;">
   </div>
   </div>
@@ -619,7 +619,7 @@
   <div class="ph">Messaggi</div>
   <div class="ps">Chat diretta coach ↔ atleta</div>
   <div class="fg" style="max-width:280px;margin-bottom:14px">
-  <label class="fl">Seleziona atleta</label>
+  <label class="fl" for="msg-ath-select">Seleziona atleta</label>
   <select id="msg-ath-select" style="width:100%"></select>
   </div>
   <div id="msg-thread" style="background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px;min-height:200px;max-height:420px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column"></div>
@@ -690,12 +690,12 @@
   <div class="card-t">Atleta e contesto</div>
    
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;">
-  <div class="fg"><label class="fl">Atleta</label><select id="ed-ath" onchange="loadEditorForAthlete()"></select></div>
-  <div class="fg"><label class="fl">Mesociclo</label><input type="text" id="ed-meso" placeholder="Es: Prep. Challenger"></div>
-  <div class="fg"><label class="fl">Durata (Settimane)</label><input type="number" id="ed-duration" min="1" value="4" oninput="syncEdDuration(+this.value); updatePredictiveACWR()"></div>
-  <div class="fg"><label class="fl">Data inizio mesociclo</label><input type="date" id="ed-meso-start" onchange="syncMesoStart(this.value)"><span style="font-size:10px;color:var(--muted);display:block;margin-top:3px">Determina la settimana e il blocco attivo per l'atleta</span></div>
+  <div class="fg"><label class="fl" for="ed-ath">Atleta</label><select id="ed-ath" onchange="loadEditorForAthlete()"></select></div>
+  <div class="fg"><label class="fl" for="ed-meso">Mesociclo</label><input type="text" id="ed-meso" placeholder="Es: Prep. Challenger"></div>
+  <div class="fg"><label class="fl" for="ed-duration">Durata (Settimane)</label><input type="number" id="ed-duration" min="1" value="4" oninput="syncEdDuration(+this.value); updatePredictiveACWR()"></div>
+  <div class="fg"><label class="fl" for="ed-meso-start">Data inizio mesociclo</label><input type="date" id="ed-meso-start" onchange="syncMesoStart(this.value)"><span style="font-size:10px;color:var(--muted);display:block;margin-top:3px">Determina la settimana e il blocco attivo per l'atleta</span></div>
   <div class="fg">
-  <label class="fl">Fase Microciclo (Target)</label>
+  <label class="fl" for="ed-phase">Fase Microciclo (Target)</label>
   <select id="ed-phase" onchange="updatePhaseStyle(this.value)" style="background:var(--s2); border:1px solid var(--border); padding:8px; border-radius:8px; width:100%; color:var(--text); font-family:var(--fm); font-size:12px;">
   <option value="Accumulo"> Accumulo (Volume)</option>
   <option value="Intensificazione"> Intensificazione (Carico)</option>
@@ -705,8 +705,8 @@
   </div>
   </div>
   <div class="fr">
-  <div class="fg"><label class="fl">Note coach (visibili all'atleta)</label><textarea id="ed-coachnote" rows="2" placeholder="Focus tecnico, variazioni autorizzate..." oninput="syncEdCoachNote(this.value)"></textarea></div>
-  <div class="fg"><label class="fl">Obiettivo seduta</label><textarea id="ed-obj" rows="2" placeholder="Es: focus accelerazione, riabilitazione spalla..."></textarea></div>
+  <div class="fg"><label class="fl" for="ed-coachnote">Note coach (visibili all'atleta)</label><textarea id="ed-coachnote" rows="2" placeholder="Focus tecnico, variazioni autorizzate..." oninput="syncEdCoachNote(this.value)"></textarea></div>
+  <div class="fg"><label class="fl" for="ed-obj">Obiettivo seduta</label><textarea id="ed-obj" rows="2" placeholder="Es: focus accelerazione, riabilitazione spalla..."></textarea></div>
   </div>
   </div>
   <div class="card" style="margin-bottom:12px">
@@ -717,15 +717,15 @@
   <div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:10px">Ogni blocco ha le proprie sedute, esercizi, giorni e progressione. Il blocco attivo per l'atleta è scelto in automatico dalla settimana corrente (in base alla data d'inizio). Con un solo blocco il mesociclo si comporta come una scheda classica.</div>
   <div class="sess-tabs" id="ed-block-tabs" style="margin-bottom:10px"></div>
   <div class="fr" style="display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:10px">
-  <div class="fg" style="margin-bottom:0;flex:1 1 110px;min-width:92px"><label class="fl">Nome blocco</label><input type="text" id="ed-block-name" oninput="renameBlock(this.value)" placeholder="Es: Test / Casa base / Carico"></div>
-  <div class="fg" style="margin-bottom:0;flex:0 0 78px"><label class="fl">Settimana da</label><input type="number" id="ed-block-wstart" min="1" oninput="syncBlockWeeks()"></div>
-  <div class="fg" style="margin-bottom:0;flex:0 0 78px"><label class="fl">a</label><input type="number" id="ed-block-wend" min="1" oninput="syncBlockWeeks()"></div>
-  <div class="fg" style="margin-bottom:0;flex:0 0 150px;min-width:120px"><label class="fl">Fase del blocco</label><select id="ed-block-phase" onchange="setBlockPhase(this.value)" style="background:var(--s2);border:1px solid var(--border);padding:8px;border-radius:8px;width:100%;color:var(--text);font-family:var(--fm);font-size:12px"><option value="">— non definita</option><option value="Accumulo">Accumulo</option><option value="Intensificazione">Intensificazione</option><option value="Picco">Picco</option><option value="Scarico">Scarico</option></select></div>
+  <div class="fg" style="margin-bottom:0;flex:1 1 110px;min-width:92px"><label class="fl" for="ed-block-name">Nome blocco</label><input type="text" id="ed-block-name" oninput="renameBlock(this.value)" placeholder="Es: Test / Casa base / Carico"></div>
+  <div class="fg" style="margin-bottom:0;flex:0 0 78px"><label class="fl" for="ed-block-wstart">Settimana da</label><input type="number" id="ed-block-wstart" min="1" oninput="syncBlockWeeks()"></div>
+  <div class="fg" style="margin-bottom:0;flex:0 0 78px"><label class="fl" for="ed-block-wend">a</label><input type="number" id="ed-block-wend" min="1" oninput="syncBlockWeeks()"></div>
+  <div class="fg" style="margin-bottom:0;flex:0 0 150px;min-width:120px"><label class="fl" for="ed-block-phase">Fase del blocco</label><select id="ed-block-phase" onchange="setBlockPhase(this.value)" style="background:var(--s2);border:1px solid var(--border);padding:8px;border-radius:8px;width:100%;color:var(--text);font-family:var(--fm);font-size:12px"><option value="">— non definita</option><option value="Accumulo">Accumulo</option><option value="Intensificazione">Intensificazione</option><option value="Picco">Picco</option><option value="Scarico">Scarico</option></select></div>
   <button class="btn btn-d btn-sm" id="ed-block-del" onclick="deleteBlock()" style="flex:0 0 auto">✕ Elimina blocco</button>
   </div>
   <div class="fr" style="margin-top:8px">
   <div class="fg" style="flex-basis:100%;margin-bottom:0">
-  <label class="fl">Giorni allenamento in questo blocco (vista settimanale + reminder)</label>
+  <label class="fl" for="ed-sess-name">Giorni allenamento in questo blocco (vista settimanale + reminder)</label>
   <div id="ed-scheduled-days" class="day-pills" style="margin-top:6px">
   <label class="ed-day"><input type="checkbox" value="1"><span>Lun</span></label>
   <label class="ed-day"><input type="checkbox" value="2"><span>Mar</span></label>
@@ -746,7 +746,7 @@
   <div class="card" id="ed-session-details-card" style="display:none">
   <div class="fr" style="align-items:end">
   <div class="fg" style="margin-bottom:0"><label class="fl">Nome Sessione Selezionata</label><input type="text" id="ed-sess-name" oninput="renameCurrentSession(this.value)"></div>
-  <div class="fg" style="margin-bottom:0;max-width:220px"><label class="fl">Tipo Sessione</label><select id="ed-sess-type" onchange="updateSessionType(this.value)">
+  <div class="fg" style="margin-bottom:0;max-width:220px"><label class="fl" for="ed-sess-type">Tipo Sessione</label><select id="ed-sess-type" onchange="updateSessionType(this.value)">
   <option value="Palestra"> Palestra — Forza / Meccanica</option>
   <option value="Campo"> Campo — Tecnica / Tattica</option>
   <option value="Corsa"> Corsa — Endurance / Resistenza</option>
@@ -925,11 +925,11 @@
   <!-- Campi HRV / RHR (auto-compilati dal wearable o inseribili manualmente) -->
   <div class="fr">
   <div class="fg">
-  <label class="fl">HRV (ms)</label>
+  <label class="fl" for="w-hrv">HRV (ms)</label>
   <input type="number" id="w-hrv" placeholder="Es: 65" onchange="upW()" style="font-size: 16px; font-weight:700; text-align:center;">
   </div>
   <div class="fg">
-  <label class="fl">RHR (bpm)</label>
+  <label class="fl" for="w-rhr">RHR (bpm)</label>
   <input type="number" id="w-rhr" placeholder="Es: 48" style="font-size: 16px; font-weight:700; text-align:center;">
   </div>
   </div>
@@ -1007,7 +1007,7 @@
   <div class="ps">Traccia i set in tempo reale</div>
   <div id="week-widget" style="margin-bottom:12px"></div>
   <div class="card" style="margin-bottom:10px">
-  <div class="fr"><div class="fg"><label class="fl">Sessione</label><select id="lv-sess" onchange="loadLive()"></select></div><div class="fg"><label class="fl">Settimana</label><select id="lv-week" onchange="loadLive()"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div>
+  <div class="fr"><div class="fg"><label class="fl" for="lv-sess">Sessione</label><select id="lv-sess" onchange="loadLive()"></select></div><div class="fg"><label class="fl" for="lv-week">Settimana</label><select id="lv-week" onchange="loadLive()"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div>
   </div>
   <button id="lv-start" class="ax-cta ax-cta-lg" onclick="startFocus()" style="margin-bottom:10px">
     <span>▶</span> Inizia allenamento
@@ -1060,8 +1060,8 @@
   <div class="card" style="margin-bottom:10px">
   <div class="card-t">Durata e Carico Interno</div>
   <div class="fr">
-  <div class="fg"><label class="fl">Durata (minuti)</label><input type="number" id="pw-dur" placeholder="90" oninput="calcSrpe()"></div>
-  <div class="fg"><label class="fl">Carico Interno (sRPE)</label><div id="pw-srpe-val" style="font-family:var(--fh);font-size:20px;font-weight:700;color:var(--purple)">0 UA</div></div>
+  <div class="fg"><label class="fl" for="pw-dur">Durata (minuti)</label><input type="number" id="pw-dur" placeholder="90" oninput="calcSrpe()"></div>
+  <div class="fg"><label class="fl" for="c1rm-kg">Carico Interno (sRPE)</label><div id="pw-srpe-val" style="font-family:var(--fh);font-size:20px;font-weight:700;color:var(--purple)">0 UA</div></div>
   </div>
   </div>
   <div class="card" style="margin-bottom:10px"><div class="card-t">Qualità sessione</div><div style="display:flex;gap:5px" id="pw-stars"></div><div style="font-size:11px;color:var(--muted);margin-top:5px" id="pw-star-d">Quanto sei soddisfatto?</div></div>
@@ -1200,7 +1200,7 @@
   <div class="card-t"> Massimale (1RM)</div>
   <div class="fr" style="margin-bottom:10px">
   <div class="fg"><label class="fl">Peso sollevato (kg)</label><input type="number" id="c1rm-kg" placeholder="100" step="0.5" oninput="calc1RM()"></div>
-  <div class="fg"><label class="fl">Ripetizioni eseguite</label><input type="number" id="c1rm-rep" placeholder="5" min="1" max="15" oninput="calc1RM()"></div>
+  <div class="fg"><label class="fl" for="c1rm-rep">Ripetizioni eseguite</label><input type="number" id="c1rm-rep" placeholder="5" min="1" max="15" oninput="calc1RM()"></div>
   </div>
   <div id="c1rm-result" style="display:none">
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px" id="c1rm-formulas"></div>
@@ -1213,16 +1213,16 @@
   <div class="card" style="margin-bottom:10px">
   <div class="card-t"> Zone Frequenza Cardiaca</div>
   <div class="fr" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-  <div class="fg" style="min-width:100px"><label class="fl">Età</label><input type="number" id="chr-age" placeholder="30" oninput="calcHRZones()"></div>
-  <div class="fg" style="min-width:120px"><label class="fl">Formula FCmax</label>
+  <div class="fg" style="min-width:100px"><label class="fl" for="chr-age">Età</label><input type="number" id="chr-age" placeholder="30" oninput="calcHRZones()"></div>
+  <div class="fg" style="min-width:120px"><label class="fl" for="chr-formula">Formula FCmax</label>
     <select id="chr-formula" onchange="calcHRZones()" style="width:100%">
       <option value="tanaka">Tanaka 2001 (raccomandato)</option>
       <option value="classic">220 − età (classica)</option>
       <option value="nes">Nes 2013 (atleti)</option>
     </select>
   </div>
-  <div class="fg" style="min-width:100px"><label class="fl">FCmax misurata (opz.)</label><input type="number" id="chr-hrmax" placeholder="auto" oninput="calcHRZones()"></div>
-  <div class="fg" style="min-width:100px"><label class="fl">FC riposo (opz.)</label><input type="number" id="chr-hrrest" placeholder="—" oninput="calcHRZones()"></div>
+  <div class="fg" style="min-width:100px"><label class="fl" for="chr-hrmax">FCmax misurata (opz.)</label><input type="number" id="chr-hrmax" placeholder="auto" oninput="calcHRZones()"></div>
+  <div class="fg" style="min-width:100px"><label class="fl" for="chr-hrrest">FC riposo (opz.)</label><input type="number" id="chr-hrrest" placeholder="—" oninput="calcHRZones()"></div>
   </div>
   <div id="chr-result"></div>
   </div>
@@ -1241,48 +1241,48 @@
 
   <div id="vo2-section-cooper">
   <div class="fr">
-  <div class="fg"><label class="fl">Distanza percorsa (m)</label><input type="number" id="vo2-cooper-dist" placeholder="2800" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-cooper-dist">Distanza percorsa (m)</label><input type="number" id="vo2-cooper-dist" placeholder="2800" oninput="calcVO2()"></div>
   </div>
   </div>
 
   <div id="vo2-section-rockport" style="display:none">
   <div class="fr" style="flex-wrap:wrap;gap:8px">
-  <div class="fg"><label class="fl">Tempo 1 miglio (mm:ss)</label><input type="text" id="vo2-rp-time" placeholder="15:00" oninput="calcVO2()"></div>
-  <div class="fg"><label class="fl">FC a fine test</label><input type="number" id="vo2-rp-hr" placeholder="130" oninput="calcVO2()"></div>
-  <div class="fg"><label class="fl">Peso (kg)</label><input type="number" id="vo2-rp-kg" placeholder="75" oninput="calcVO2()"></div>
-  <div class="fg"><label class="fl">Sesso</label><select id="vo2-rp-sex" onchange="calcVO2()"><option value="1">M</option><option value="0">F</option></select></div>
+  <div class="fg"><label class="fl" for="vo2-rp-time">Tempo 1 miglio (mm:ss)</label><input type="text" id="vo2-rp-time" placeholder="15:00" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-rp-hr">FC a fine test</label><input type="number" id="vo2-rp-hr" placeholder="130" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-rp-kg">Peso (kg)</label><input type="number" id="vo2-rp-kg" placeholder="75" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-rp-sex">Sesso</label><select id="vo2-rp-sex" onchange="calcVO2()"><option value="1">M</option><option value="0">F</option></select></div>
   </div>
   </div>
 
   <div id="vo2-section-15k" style="display:none">
   <div class="fr">
-  <div class="fg"><label class="fl">Tempo 1.5km (mm:ss)</label><input type="text" id="vo2-15k-time" placeholder="07:30" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-15k-time">Tempo 1.5km (mm:ss)</label><input type="text" id="vo2-15k-time" placeholder="07:30" oninput="calcVO2()"></div>
   </div>
   </div>
 
   <div id="vo2-section-beep" style="display:none">
   <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Léger & Lambert 1982 · Ramsbottom 1988 — 20m Shuttle Run</div>
   <div class="fr" style="flex-wrap:wrap;gap:8px">
-  <div class="fg" style="max-width:120px"><label class="fl">Ultimo livello</label><input type="number" id="vo2-beep-level" placeholder="10" min="1" max="21" oninput="calcVO2()"></div>
-  <div class="fg" style="max-width:120px"><label class="fl">Shuttle completate</label><input type="number" id="vo2-beep-shuttle" placeholder="5" min="1" oninput="calcVO2()"></div>
-  <div class="fg" style="max-width:120px"><label class="fl">Età</label><input type="number" id="vo2-beep-age" placeholder="25" oninput="calcVO2()"></div>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-beep-level">Ultimo livello</label><input type="number" id="vo2-beep-level" placeholder="10" min="1" max="21" oninput="calcVO2()"></div>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-beep-shuttle">Shuttle completate</label><input type="number" id="vo2-beep-shuttle" placeholder="5" min="1" oninput="calcVO2()"></div>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-beep-age">Età</label><input type="number" id="vo2-beep-age" placeholder="25" oninput="calcVO2()"></div>
   </div>
   </div>
 
   <div id="vo2-section-yoyo" style="display:none">
   <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Bangsbo et al. 2008 — test intermittente, sport di squadra</div>
   <div class="fr">
-  <div class="fg"><label class="fl">Distanza totale percorsa (m)</label><input type="number" id="vo2-yoyo-dist" placeholder="1200" oninput="calcVO2()"></div>
+  <div class="fg"><label class="fl" for="vo2-yoyo-dist">Distanza totale percorsa (m)</label><input type="number" id="vo2-yoyo-dist" placeholder="1200" oninput="calcVO2()"></div>
   </div>
   </div>
 
   <div id="vo2-section-noex" style="display:none">
   <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Jackson et al. 1990 — predizione senza sforzo fisico, SEE ±5 ml/kg/min</div>
   <div class="fr" style="flex-wrap:wrap;gap:8px">
-  <div class="fg" style="max-width:120px"><label class="fl">Età (anni)</label><input type="number" id="vo2-noex-age" placeholder="30" oninput="calcVO2()"></div>
-  <div class="fg" style="max-width:120px"><label class="fl">BMI (kg/m²)</label><input type="number" id="vo2-noex-bmi" placeholder="24" step="0.1" oninput="calcVO2()"></div>
-  <div class="fg" style="max-width:120px"><label class="fl">Sesso</label><select id="vo2-noex-sex" onchange="calcVO2()"><option value="1">M</option><option value="0">F</option></select></div>
-  <div class="fg"><label class="fl">Livello attività fisica (0–7)</label>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-noex-age">Età (anni)</label><input type="number" id="vo2-noex-age" placeholder="30" oninput="calcVO2()"></div>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-noex-bmi">BMI (kg/m²)</label><input type="number" id="vo2-noex-bmi" placeholder="24" step="0.1" oninput="calcVO2()"></div>
+  <div class="fg" style="max-width:120px"><label class="fl" for="vo2-noex-sex">Sesso</label><select id="vo2-noex-sex" onchange="calcVO2()"><option value="1">M</option><option value="0">F</option></select></div>
+  <div class="fg"><label class="fl" for="vo2-noex-pa">Livello attività fisica (0–7)</label>
     <select id="vo2-noex-pa" onchange="calcVO2()">
       <option value="0">0 — Sedentario</option>
       <option value="1">1 — Attività minima</option>
@@ -1304,8 +1304,8 @@
   <div class="card" style="margin-bottom:10px">
   <div class="card-t"> Zone di Corsa — Daniels VDOT</div>
   <div class="fr" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
-  <div class="fg" style="min-width:120px"><label class="fl">Tempo gara (mm:ss o h:mm:ss)</label><input type="text" id="vdot-time" placeholder="22:30" oninput="calcVDOT()"></div>
-  <div class="fg" style="max-width:160px"><label class="fl">Distanza</label>
+  <div class="fg" style="min-width:120px"><label class="fl" for="vdot-time">Tempo gara (mm:ss o h:mm:ss)</label><input type="text" id="vdot-time" placeholder="22:30" oninput="calcVDOT()"></div>
+  <div class="fg" style="max-width:160px"><label class="fl" for="vdot-dist">Distanza</label>
   <select id="vdot-dist" onchange="calcVDOT()">
   <option value="1500">1500m</option>
   <option value="3000">3000m</option>
@@ -1323,10 +1323,10 @@
   <div class="card">
   <div class="card-t"> Convertitore Pace</div>
   <div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap">
-  <div class="fg"><label class="fl">km/h</label><input type="number" id="pace-kmh" step="0.1" placeholder="12.0" oninput="calcPace('kmh')"></div>
+  <div class="fg"><label class="fl" for="pace-kmh">km/h</label><input type="number" id="pace-kmh" step="0.1" placeholder="12.0" oninput="calcPace('kmh')"></div>
   <div style="padding-bottom:8px;color:var(--muted);font-weight:700">↔</div>
-  <div class="fg"><label class="fl">min/km</label><input type="text" id="pace-minkm" placeholder="5:00" oninput="calcPace('minkm')"></div>
-  <div class="fg"><label class="fl">min/miglio</label><input type="text" id="pace-minmi" placeholder="8:03" oninput="calcPace('minmi')"></div>
+  <div class="fg"><label class="fl" for="pace-minkm">min/km</label><input type="text" id="pace-minkm" placeholder="5:00" oninput="calcPace('minkm')"></div>
+  <div class="fg"><label class="fl" for="pace-minmi">min/miglio</label><input type="text" id="pace-minmi" placeholder="8:03" oninput="calcPace('minmi')"></div>
   </div>
   </div>
 </div>
@@ -1349,7 +1349,7 @@
 <div class="panel" id="p-progressione">
   <div class="ph">Progressione</div>
   <div class="ps">Andamento volume settimana per settimana</div>
-  <div class="fg" style="max-width:240px;margin-bottom:12px"><label class="fl">Sessione</label><select id="pr-sess" onchange="renderProg()"></select></div>
+  <div class="fg" style="max-width:240px;margin-bottom:12px"><label class="fl" for="pr-sess">Sessione</label><select id="pr-sess" onchange="renderProg()"></select></div>
   <div class="card" style="margin-bottom:10px"><div class="card-t">Andamento volume</div><div id="pr-bars"></div></div>
   <div class="card"><div class="card-t">Regola 5-10%</div><div style="font-size:12px;color:var(--muted);line-height:1.7">Incremento settimanale sostenibile: <span style="color:var(--teal);font-weight:700">5–10%</span>. Sopra il <span style="color:var(--coral);font-weight:700">10%</span> = rischio overreaching. Sotto il <span style="color:var(--amber);font-weight:700">2%</span> per 2 settimane = stagnazione.</div></div>
 </div>
@@ -1359,7 +1359,7 @@
   <div class="ps">Vista del mesociclo — blocchi, fasi e aderenza reale. Si imposta nell'Editor schede.</div>
   <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px">
   <div class="fg" style="margin-bottom:0;min-width:140px">
-  <label class="fl">Atleta</label>
+  <label class="fl" for="macro-ath">Atleta</label>
   <select id="macro-ath" onchange="appState.selAthId=this.value;renderMacro()"></select>
   </div>
   <button class="btn btn-g btn-sm" onclick="go('editor')" style="margin-bottom:2px;color:var(--muted);border-color:var(--border)">✎ Modifica nell'editor</button>
@@ -1530,11 +1530,11 @@
   <button class="mo-x" onclick="closeMo('mo-test')">✕</button>
   </div>
   <div class="fr">
-  <div class="fg"><label class="fl">Data</label><input type="date" id="tst-date"></div>
-  <div class="fg"><label class="fl">Atleta</label><select id="tst-ath"></select></div>
+  <div class="fg"><label class="fl" for="tst-date">Data</label><input type="date" id="tst-date"></div>
+  <div class="fg"><label class="fl" for="tst-ath">Atleta</label><select id="tst-ath"></select></div>
   </div>
   <div class="fr">
-  <div class="fg"><label class="fl">Categoria</label>
+  <div class="fg"><label class="fl" for="tst-cat">Categoria</label>
   <select id="tst-cat" onchange="onTestCategoryChange()">
   <option value="">Seleziona...</option>
   <option>Velocità</option>
@@ -1546,19 +1546,19 @@
   <option>Personalizzato</option>
   </select>
   </div>
-  <div class="fg"><label class="fl">Test</label>
+  <div class="fg"><label class="fl" for="tst-name">Test</label>
   <select id="tst-name" onchange="onTestNameChange()"><option value="">—</option></select>
   </div>
   </div>
   <div id="tst-custom-name-row" style="display:none" class="fg">
-  <label class="fl">Nome test personalizzato</label>
+  <label class="fl" for="tst-custom-name">Nome test personalizzato</label>
   <input type="text" id="tst-custom-name" placeholder="es. Illinois Agility">
   </div>
   <div class="fr">
-  <div class="fg"><label class="fl">Valore</label><input type="number" id="tst-value" step="0.01" placeholder="0.00"></div>
-  <div class="fg"><label class="fl">Unità</label><input type="text" id="tst-unit" placeholder="s / cm / kg" style="max-width:80px;"></div>
+  <div class="fg"><label class="fl" for="tst-value">Valore</label><input type="number" id="tst-value" step="0.01" placeholder="0.00"></div>
+  <div class="fg"><label class="fl" for="tst-unit">Unità</label><input type="text" id="tst-unit" placeholder="s / cm / kg" style="max-width:80px;"></div>
   </div>
-  <div class="fg"><label class="fl">Note</label><input type="text" id="tst-notes" placeholder="condizioni, attrezzatura..."></div>
+  <div class="fg"><label class="fl" for="tst-notes">Note</label><input type="text" id="tst-notes" placeholder="condizioni, attrezzatura..."></div>
   <button class="btn btn-p" style="width:100%;margin-top:8px;" onclick="saveTest()"> Salva</button>
   </div>
 </div>
@@ -1570,10 +1570,10 @@
   <span class="mo-title"> Nuova Misurazione</span>
   <button class="mo-x" onclick="closeMo('mo-body-comp')">✕</button>
   </div>
-  <div class="fg"><label class="fl">Data</label><input type="date" id="bc-date"></div>
+  <div class="fg"><label class="fl" for="bc-date">Data</label><input type="date" id="bc-date"></div>
   <div class="fr">
-  <div class="fg"><label class="fl">Peso (kg)</label><input type="number" id="bc-weight" step="0.1" placeholder="78.5"></div>
-  <div class="fg"><label class="fl">BF%</label><input type="number" id="bc-bf" step="0.1" placeholder="12.0"></div>
+  <div class="fg"><label class="fl" for="bc-weight">Peso (kg)</label><input type="number" id="bc-weight" step="0.1" placeholder="78.5"></div>
+  <div class="fg"><label class="fl" for="bc-bf">BF%</label><input type="number" id="bc-bf" step="0.1" placeholder="12.0"></div>
   </div>
   <div style="margin:10px 0 6px;">
   <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--muted);">
@@ -1584,14 +1584,14 @@
   <div id="bc-skinfold-section" style="display:none;background:var(--s1);border-radius:8px;padding:10px;margin-bottom:8px;">
   <div class="fr" style="margin-bottom:6px;">
   <div class="fg" style="flex:0 0 auto;max-width:80px;">
-  <label class="fl">Sesso</label>
+  <label class="fl" for="bc-sex">Sesso</label>
   <select id="bc-sex" onchange="calcBFFromSkinfolds()">
   <option value="M">M</option>
   <option value="F">F</option>
   </select>
   </div>
   <div class="fg" style="flex:0 0 auto;max-width:80px;">
-  <label class="fl">Età</label>
+  <label class="fl" for="bc-age">Età</label>
   <input type="number" id="bc-age" placeholder="25" min="15" max="80" oninput="calcBFFromSkinfolds()">
   </div>
   </div>
@@ -1605,7 +1605,7 @@
   </div>
   <div id="bc-jp-result" style="font-size:11px;color:var(--teal);font-weight:700;text-align:center;margin-top:8px;"></div>
   </div>
-  <div class="fg"><label class="fl">Note</label><input type="text" id="bc-notes" placeholder="es. mattino a digiuno"></div>
+  <div class="fg"><label class="fl" for="bc-notes">Note</label><input type="text" id="bc-notes" placeholder="es. mattino a digiuno"></div>
   <button class="btn btn-p" style="width:100%;margin-top:8px;" onclick="saveBodyComp()"> Salva</button>
   </div>
 </div>
@@ -1618,8 +1618,8 @@
   <button class="mo-x" onclick="closeMo('mo-photo')">✕</button>
   </div>
   <div class="fr">
-  <div class="fg"><label class="fl">Data</label><input type="date" id="pp-date"></div>
-  <div class="fg"><label class="fl">Posa</label><select id="pp-pose"></select></div>
+  <div class="fg"><label class="fl" for="pp-date">Data</label><input type="date" id="pp-date"></div>
+  <div class="fg"><label class="fl" for="pp-pose">Posa</label><select id="pp-pose"></select></div>
   </div>
   <label class="btn btn-p" style="width:100%;margin-top:10px;display:block;text-align:center;cursor:pointer;">
   📷 Scatta / Scegli foto
@@ -1647,14 +1647,14 @@
   <button class="mo-x" onclick="closeMo('mo-nutrition')">✕</button>
   </div>
   <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5">Inserisci i totali della giornata dal tuo tracker (es. MyFitnessPal, Cronometer) per confrontarli coi target del coach.</div>
-  <div class="fg"><label class="fl">Data</label><input type="date" id="nut-date"></div>
-  <div class="fg"><label class="fl">Calorie totali (kcal)</label><input type="number" id="nut-kcal" placeholder="es. 2400" min="0" max="10000"></div>
+  <div class="fg"><label class="fl" for="nut-date">Data</label><input type="date" id="nut-date"></div>
+  <div class="fg"><label class="fl" for="nut-kcal">Calorie totali (kcal)</label><input type="number" id="nut-kcal" placeholder="es. 2400" min="0" max="10000"></div>
   <div class="fr">
-  <div class="fg"><label class="fl">Proteine (g)</label><input type="number" id="nut-prot" placeholder="180" min="0" step="0.5"></div>
-  <div class="fg"><label class="fl">Carboidrati (g)</label><input type="number" id="nut-carb" placeholder="300" min="0" step="0.5"></div>
-  <div class="fg"><label class="fl">Grassi (g)</label><input type="number" id="nut-fat" placeholder="70" min="0" step="0.5"></div>
+  <div class="fg"><label class="fl" for="nut-prot">Proteine (g)</label><input type="number" id="nut-prot" placeholder="180" min="0" step="0.5"></div>
+  <div class="fg"><label class="fl" for="nut-carb">Carboidrati (g)</label><input type="number" id="nut-carb" placeholder="300" min="0" step="0.5"></div>
+  <div class="fg"><label class="fl" for="nut-fat">Grassi (g)</label><input type="number" id="nut-fat" placeholder="70" min="0" step="0.5"></div>
   </div>
-  <div class="fg"><label class="fl">Note (opzionale)</label><input type="text" id="nut-note" placeholder="es. giorno di gara"></div>
+  <div class="fg"><label class="fl" for="nut-note">Note (opzionale)</label><input type="text" id="nut-note" placeholder="es. giorno di gara"></div>
   <button class="btn btn-p" style="width:100%;margin-top:8px" onclick="saveNutritionLog()"> Salva</button>
   </div>
 </div>
@@ -1853,7 +1853,7 @@
      ⚠️ Bump APP_ASSET_VERSION insieme ad APP_VERSION in sw.js ad ogni deploy. -->
 <script>
 (function () {
-  var V = '7.47'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
+  var V = '7.48'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
   var MODS = ['state','utils','app','auth','wellness','workout','analytics','billing','badges','nutrition','team','branding','wearable'];
   var imports = {};
   MODS.forEach(function (m) { imports['./' + m + '.js'] = './' + m + '.js?v=' + V; });

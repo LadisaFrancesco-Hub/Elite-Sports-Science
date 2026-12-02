@@ -83,6 +83,28 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Accessibilità — Round 2: label `for=` sugli input (v7.48, 2026-12-02)** — DEPLOYATO.
+Sotto-area scelta dal coach per il Round 2 (dopo tastiera+focus di v7.47). Problema reale: **1 sola
+`<label>` su ~136 aveva `for=`** — tutte le altre erano *sorelle* dell'input (non lo avvolgono) →
+lo screen reader non associava etichetta↔campo. Gli input avevano già `id` → bastava aggiungere
+`for="<id>"`. **Zero impatto visivo** (`for=` non rende nulla → rispetta `[[design-taste-preferences]]`).
+**Fix**: `index.html` 99 label collegate (98 `class="fl"` + 3 login/admin `lbl-*`→`input-*`); `app.js`
+7 label del modale Progressione (`for="p-…-${w}"`, id dinamici per settimana); `wellness.js` 3 label
+del modale Infortunio (`inj-vas`/`inj-type`/`inj-tissue`). Da **1** `for=` → **102** totali.
+**Escluse** correttamente le 4 label che precedono un `<div>` di sola visualizzazione (Note atleta,
+Variazioni, Giorni allenamento, sRPE `pw-srpe-val`) + quelle che già avvolgono una checkbox
+(associazione implicita: `ed-day`, consensi). Applicato via trasformazione basata su **adiacenza
+reale** (label → primo elemento successivo con `id`) — non regex per-riga, che avrebbe perso i 7 casi
+multi-label (es. `ms-date`/`ms-week` su righe con 2 campi). **Verifica Chromium reale**: `node --check`
+app.js+wellness.js OK; **102** `label[for]`, **0 orfani**, ogni id **unico** nel documento,
+`label.control===input` sul campione (same-line/next-line/login); click label visibile → focus input;
+**0 errori/0 warning** console; screenshot login **regressione estetica = 0**. Gate `/code-review high`:
+**nessun finding** (nessun selettore CSS `[for]` né JS che legga `htmlFor` → zero effetti collaterali).
+Nessun tocco cloud/RLS. Bump asset-version 7.47→7.48 (sw.js + index.html). **Prossime sotto-aree
+accessibilità** (far riscegliere al coach): `aria-modal="true"`+`role="dialog"`+focus-trap sui ~20
+modali/bottom-sheet (zero visivo, JS medio); contrasto `--dim` (#6B7480 ≈ 2.9:1, **tocca i colori** →
+decisione di design, proporre impatto minimo).
+
 **Accessibilità — Round 1: navigazione da tastiera + focus + skip-link (v7.47, 2026-12-01)** —
 DEPLOYATO. Seconda direzione ECC dopo la sicurezza (v7.46): il coach ha scelto **accessibilità** e,
 al suo interno, l'ampiezza **"solo tastiera + focus"** (le altre sotto-aree restano prossime
@@ -303,20 +325,20 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 2 (ripartire da qui)
+### ▶️ PROSSIMA SESSIONE ECC — Accessibilità Round 3 (ripartire da qui)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
 > tematiche una per volta. **Direzione corrente = accessibilità** (scelta dal coach dopo la
 > sicurezza v7.46). **Round 1 FATTO e DEPLOYATO (v7.47)**: navigazione tastiera + `:focus-visible` +
-> skip-link. Mancano 3 sotto-aree, già mappate in sorgente in questa sessione.
+> skip-link. **Round 2 FATTO e DEPLOYATO (v7.48)**: label `for=` sugli input (102 collegamenti).
+> Restano **2 sotto-aree**, già mappate in sorgente.
 
 **Cosa fare all'apertura della prossima chat:**
-1. Far **scegliere al coach** quale sotto-area di accessibilità fare come Round 2 (non decidere da
-   solo). Candidate, dalla ricognizione già fatta:
-   - **Label `for=`/`id` sugli input** *(default consigliato: zero impatto visivo, alto valore
-     screen reader)* — oggi solo **1 label su 136** è collegata; input di login/wellness/onboarding/
-     calcolatori hanno solo `placeholder`. Si aggiunge `for=` alle label i cui input hanno già `id`.
-   - **`aria-modal="true"` + `role="dialog"` + focus-trap** sui ~20 modali/bottom-sheet (zero visivo,
-     media complessità JS).
+1. Far **scegliere al coach** quale sotto-area di accessibilità fare come Round 3 (non decidere da
+   solo). Candidate rimaste, dalla ricognizione già fatta:
+   - **`aria-modal="true"` + `role="dialog"` + focus-trap** sui ~20 modali/bottom-sheet *(default
+     consigliato: zero impatto visivo, valore alto per screen reader + utenti tastiera)* — zero
+     visivo, media complessità JS (gestione focus-trap, Esc, restore focus all'elemento che ha aperto
+     il modale). Riusare lo stile di `initA11yControls()` in `utils.js` come pattern.
    - **Contrasto**: `--dim` (#6B7480 ≈ 2.9:1 su `--bg`, sotto WCAG AA) in `styles.css` — **tocca i
      colori** → è una **decisione di design** (ricordare `[[design-taste-preferences]]`: il coach
      rifiuta alterazioni estetiche, proporre opzione a impatto minimo).

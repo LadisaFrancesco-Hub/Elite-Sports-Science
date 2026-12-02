@@ -496,7 +496,7 @@ export function openInjuryMo(zone) {
 
         <div class="card" style="background:var(--s2); margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-            <label class="fl">Intensità Dolore (VAS 1-10)</label>
+            <label class="fl" for="inj-vas">Intensità Dolore (VAS 1-10)</label>
             <div style="font-family:var(--fh); font-size:22px; color:var(--coral); line-height:1;"
                  id="inj-vas-val">${vas}</div>
           </div>
@@ -509,7 +509,7 @@ export function openInjuryMo(zone) {
         </div>
 
         <div class="fg" style="margin-bottom:12px;">
-          <label class="fl">Tipologia Clinica</label>
+          <label class="fl" for="inj-type">Tipologia Clinica</label>
           <select id="inj-type" style="border-color:var(--border);">
             <option value="Acuto"   ${tipo === 'Acuto'   ? 'selected' : ''}>Acuto (Fitta, Pungente, Improvviso)</option>
             <option value="Cronico" ${tipo === 'Cronico' ? 'selected' : ''}>Cronico (Sordo, Costante, da Usura)</option>
@@ -517,7 +517,7 @@ export function openInjuryMo(zone) {
         </div>
 
         <div class="fg" style="margin-bottom:20px;">
-          <label class="fl">Tessuto Coinvolto</label>
+          <label class="fl" for="inj-tissue">Tessuto Coinvolto</label>
           <select id="inj-tissue" style="border-color:var(--border);">
             <option value="Muscolare"          ${tissue === 'Muscolare'          ? 'selected' : ''}>Muscolare</option>
             <option value="Tendineo"           ${tissue === 'Tendineo'           ? 'selected' : ''}>Tendineo</option>
