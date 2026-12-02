@@ -83,6 +83,37 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Refactor/dedup — Round 1: `reconcilePending` unifica i 3 reconcile* offline (v7.51, 2026-12-02)** —
+DEPLOYATO (commit `27763bd`; auto-deploy non scattato → fallback `create_deployment` `dpl_MNim…`
+production; live `coach-os-lime.vercel.app/sw.js` = `v7.51` + `reconcilePending` presente in `utils.js`
+live, verificati via curl). **Prima direzione dopo l'accessibilità**: il coach ha scelto refactor/dedup;
+scope deciso insieme = **solo i 3 reconcile*** (le upsert a singolo item duplicate in `app.js` —
+`saveSess`/`endWorkout`, `_doNudge`/`sendMessage*` — restano fuori perché toccano gli hot-path del
+salvataggio live → eventuale round 2). **Onestà sul claim**: il PROGRESS diceva "~75% identici" →
+verificato di persona = ~55% (condividono lo **scheletro** guard→collect→upsert→on-error→on-success, ma
+**differiscono** su collezione pending — array `DB.sessions` / oggetto `DB.messages{}` / stash
+localStorage wellness — e persistenza). **Fix**: nuovo `export reconcilePending({ table, collect, toRow,
+onEach, after, showStatus })` in `utils.js`; le 3 funzioni diventano call-site sottili con **closure**
+(ogni modulo mantiene accesso ai propri privati, es. `_readPendingWellness` resta privato in
+`wellness.js`). Scelta chiave: **tutte** le transizioni status (`saving`/`cloud`/`error`) owned
+dall'helper via `showStatus` → messages resta senza status (`showStatus:false`, comportamento
+preservato), eliminati i guard ridondanti `typeof updateCloudStatus==='function'`. Firma pubblica
+invariata (event listener in `main.js:231-238`: hydration + `online` + `visibilitychange`). Net −12
+righe nei moduli, +28 in utils (helper+doc). **Verifica Chromium reale** (moduli caricati verificati
+`NEW` via `.toString()`, `DB` del modulo ottenuto con `import('./state.js')` = stessa istanza, client
+Supabase **stubbato** per catturare table+rows): **sessions** success → upsert `sessions` con 24 colonne
+`sessionCloudRow` senza `_synced`, `athlete_id`/`srpe` mappati, `_synced→true`, `saveDB`×1, status
+`saving→cloud`; **messages** → 5 colonne, `_synced→true`, `saveDB`+`updateMsgBadge`×1, **statusLog
+vuoto**; **wellness** → apply su `DB.wellnessByAthlete` + stash→`{}`, `saving→cloud`; **error path** ×3 →
+status `error` (sess/well), nessuno (msg), tag console corretti, stash wellness **KEPT** + DB non
+applicato (apply+clear solo on-success); **idempotenza** → 2° giro senza pending = 0 upsert. `node
+--check` OK su utils/workout/wellness/sw; **0 errori/0 warning** console. Gate `/code-review high`
+(metodologia recall-biased sul diff di 66 righe): **nessun finding**. L'e2e JWT reale è stato **valutato
+ridondante** (il refactor non cambia *cosa* si scrive né la RLS: stessa `from().upsert(rows)`, mapper
+`*CloudRow` immutati; i test pilotano le reconcile reali). Nessuna migrazione, nessuna RLS. Bump
+asset-version 7.50→7.51 (sw.js + index.html). **Prossimo round refactor possibile**: dedup upsert a
+singolo item in `app.js` (sessioni ×2 + messaggi ×4) — oppure far riscegliere direzione al coach.
+
 **Accessibilità — Round 4: contrasto colori AA/3:1 (v7.50, 2026-12-02)** — DEPLOYATO
 (commit `3c70806`; auto-deploy non scattato → fallback `create_deployment` `dpl_2Q1W…` production;
 live `coach-os-lime.vercel.app/sw.js` = `v7.50` + `styles.css` coi nuovi token verificati via curl).
@@ -379,17 +410,19 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — scegliere una NUOVA direzione (accessibilità CHIUSA)
+### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = refactor/dedup (round 1 FATTO)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
-> tematiche una per volta. **Direzione accessibilità COMPLETATA e CHIUSA** (scelta dal coach dopo la
-> sicurezza v7.46): Round 1 tastiera+focus+skip-link (v7.47), Round 2 label `for=` (v7.48), Round 3
-> modali `dialog`+focus-trap+Esc (v7.49), Round 4 contrasto AA/3:1 (v7.50). Tutti deployati e verificati.
+> tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Direzione corrente scelta dal
+> coach = refactor/dedup**. **Round 1 FATTO e DEPLOYATO (v7.51)**: `reconcilePending` unifica i 3
+> reconcile* offline (vedi changelog). Piano: `~/.claude/plans/zippy-bouncing-crown.md`.
 
 **Cosa fare all'apertura della prossima chat:**
-1. **Far riscegliere al coach una nuova direzione ECC** (le statistiche sono il differenziatore →
-   buoni candidati): **correttezza analytics** (altri round di rifinitura calcoli); **performance/peso**
-   (app.js ~7159 righe); **refactor/dedup** (3 `reconcile*` ~75% identici — `reconcileUnsyncedSessions`
-   /`Messages`/`Wellness`); **correttezza DB/RLS**. Vedi il piano
+1. **Far scegliere al coach**: continuare refactor/dedup con il **round 2** (dedup delle upsert a
+   singolo item in `app.js` — sessioni ×2 `saveSess`/`endWorkout` + messaggi ×4 `_doNudge`/
+   `sendMessage*`; stesso pattern di oggi ma tocca gli **hot-path del salvataggio live** → verifica
+   più pesante, valutare e2e JWT reale), **oppure** cambiare direzione. Altre direzioni ECC pendenti
+   (le stats sono il differenziatore): **correttezza analytics** (altri round calcoli); **performance/
+   peso** (app.js ~7159 righe); **correttezza DB/RLS** (tocca Supabase → e2e RLS). Piano d'insieme:
    `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
 2. **Motore audit** = agent ECC pertinente alla direzione (es. `ecc:code-reviewer`,
    `ecc:performance-optimizer`, `ecc:database-reviewer`) + Explore; poi **triage onesto** (veri vs
