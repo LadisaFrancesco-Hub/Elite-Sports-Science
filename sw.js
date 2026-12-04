@@ -1,4 +1,4 @@
-const APP_VERSION = 'v7.52';
+const APP_VERSION = 'v7.53';
 const SHELL_CACHE   = `coachos-shell-${APP_VERSION}`;
 const RUNTIME_CACHE = `coachos-runtime-${APP_VERSION}`;
 

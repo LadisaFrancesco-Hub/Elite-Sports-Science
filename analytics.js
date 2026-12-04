@@ -48,6 +48,32 @@ let testChartInstance = null;
 
 
 // ─────────────────────────────────────────────────────────────
+// Helper condiviso: scelta dell'alzata di riferimento per i trend e1RM.
+// `maxE1rm` è il picco cross-esercizio della seduta (squat un giorno, panca
+// il giorno dopo) → come trend di forza non significa nulla. Questo helper
+// elenca le alzate tracciate (`e1rmPerExercise`), sceglie per default quella
+// con PIÙ sedute, valida l'eventuale scelta salvata e lascia '' = "Tutti"
+// (ripristina il vecchio max cross-esercizio).
+// Usato da renderAthProgressi (atleta) e renderAnalytics (coach).
+// ─────────────────────────────────────────────────────────────
+function pickE1rmLift(sessions, savedValue) {
+  const allExNames = [...new Set(
+    sessions.flatMap(s => Object.keys(s.e1rmPerExercise || {}))
+  )].filter(Boolean).sort();
+  const count = {};
+  sessions.forEach(s => Object.entries(s.e1rmPerExercise || {})
+    .forEach(([n, v]) => { if (v > 0) count[n] = (count[n] || 0) + 1; }));
+  const defaultEx = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
+  const lift = (savedValue !== null && savedValue !== undefined &&
+    (savedValue === '' || allExNames.includes(savedValue))) ? savedValue : defaultEx;
+  return { lift, allExNames };
+}
+
+// e1RM della seduta per l'alzata scelta; '' (Tutti) → max cross-esercizio della seduta.
+const e1rmOf = (s, lift) => lift ? (s.e1rmPerExercise?.[lift] || 0) : (s.maxE1rm || 0);
+
+
+// ─────────────────────────────────────────────────────────────
 // 1. calculateACWR(athId)
 // Acute:Chronic Workload Ratio su due binari indipendenti (EWMA):
 //   Binario GYM   → tonnellaggio meccanico (kg)
@@ -295,9 +321,25 @@ export function renderAnalytics() {
   const ath = athById(appState.selAthId);
   const sess = DB.sessions.filter(s => s.athlete === appState.selAthId);
 
+  // Alzata di riferimento e1RM — guida spark e1RM + radar Forza + linea Peaking.
+  // Chiave per-atleta: cambiando atleta non si trascina l'alzata sbagliata.
+  const { lift: liftSel, allExNames: e1rmLifts } =
+  pickE1rmLift(sess, localStorage.getItem('coachOS_an_e1rm_lift_' + appState.selAthId));
+
   // ── a) Sottotitolo + body composition + test DB ─────────
   document.getElementById('an-sub').textContent =
   ath ? `${ath.name} · ${sess.length} sessioni` : '';
+
+  // Selettore alzata (baco l'athId nell'handler: niente dipendenza da window.appState)
+  const liftBar = document.getElementById('an-e1rm-lift');
+  if (liftBar) {
+  liftBar.innerHTML = e1rmLifts.length === 0 ? '' : `
+  <label style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;">Alzata di riferimento e1RM</label>
+  <select onchange="localStorage.setItem('coachOS_an_e1rm_lift_${appState.selAthId}',this.value);renderAnalytics()" style="width:100%">
+  <option value="" ${liftSel === '' ? 'selected' : ''}>Tutti gli esercizi (e1RM massimo)</option>
+  ${e1rmLifts.map(n => `<option value="${escHtml(n)}" ${liftSel === n ? 'selected' : ''}>${escHtml(n)}</option>`).join('')}
+  </select>`;
+  }
 
   renderBodyComp(ath);
   if (typeof window.renderPhotoCompare === 'function') window.renderPhotoCompare(appState.selAthId);
@@ -346,10 +388,12 @@ export function renderAnalytics() {
   const validWeeks = weeks.filter(w => sess.filter(s => s.week === w).length >= 2);
 
   // ── c) SPARK CARDS — Volume / sRPE / e1RM ───────────────
+  // e1RM: legge l'alzata scelta (e1rmOf) invece del max cross-esercizio ambiguo;
+  // label col nome dell'alzata (o "misti" quando "Tutti").
   const metrics = [
-  { key: 'vol', label: 'Volume (t)', fmt: v => (v / 1000).toFixed(2), color: 'var(--blue)' },
-  { key: 'sRPE', label: 'Carico Interno (UA)',fmt: v => Math.round(v), color: 'var(--purple)' },
-  { key: 'maxE1rm',label: 'e1RM Max (kg)', fmt: v => Math.round(v), color: 'var(--teal)' }
+  { key: 'vol', label: 'Volume (t)', fmt: v => (v / 1000).toFixed(2), color: 'var(--blue)', read: s => s.vol || 0 },
+  { key: 'sRPE', label: 'Carico Interno (UA)',fmt: v => Math.round(v), color: 'var(--purple)', read: s => s.sRPE || 0 },
+  { key: 'maxE1rm',label: liftSel ? `e1RM — ${escHtml(liftSel)} (kg)` : 'e1RM Max (misti)', fmt: v => Math.round(v), color: 'var(--teal)', read: s => e1rmOf(s, liftSel) }
   ];
 
   const sw = document.getElementById('an-sparks');
@@ -360,10 +404,12 @@ export function renderAnalytics() {
   const sparkWeeks = m.key === 'maxE1rm' ? weeks : validWeeks;
   const vals = sparkWeeks.map(w => {
   const ws = sess.filter(s => s.week === w);
-  return ws.length ? ws.reduce((a, s) => a + (s[m.key] || 0), 0) / ws.length : 0;
+  return ws.length ? ws.reduce((a, s) => a + m.read(s), 0) / ws.length : 0;
   });
   const maxV = Math.max(...vals, 0.01);
-  const cur = vals[vals.length - 1] || 0;
+  // Headline = ultimo valore reale (>0): un'alzata non allenata nell'ultima settimana
+  // non deve mostrare "0" come e1RM corrente.
+  const cur = [...vals].reverse().find(v => v > 0) || (vals[vals.length - 1] || 0);
 
   const card = document.createElement('div');
   card.className = 'spark-card';
@@ -725,7 +771,8 @@ export function renderAnalytics() {
   ? parseFloat((hrvTrend.reduce((s, p) => s + p.hrv, 0) / hrvTrend.length).toFixed(1))
   : 65;
 
-  const maxE1rmHistory = Math.max(...sess.map(s => s.maxE1rm), 1);
+  // Forza sull'alzata scelta (e1rmOf) vs il picco storico DI QUELL'alzata; '' (Tutti) = max cross-esercizio.
+  const maxE1rmHistory = Math.max(...sess.map(s => e1rmOf(s, liftSel)), 1);
   const maxVolHistory = Math.max(...sess.map(s => s.vol), 1);
   const cnsRecord = ath.cnsRecord || 45;
 
@@ -738,12 +785,12 @@ export function renderAnalytics() {
   const currHRV = DB.wellness.hrv || hrvBaseline;
 
   // Forza/Lavoro dall'ultima seduta VALIDA, non dall'ultima in assoluto: un giorno di ipertrofia
-  // (reps>6 → maxE1rm=0) non deve far crollare l'asse Forza a 0% su un atleta forte.
-  const lastStrengthSess = [...sess].reverse().find(s => s.maxE1rm > 0);
+  // (reps>6 → e1RM=0) non deve far crollare l'asse Forza a 0% su un atleta forte.
+  const lastStrengthSess = [...sess].reverse().find(s => e1rmOf(s, liftSel) > 0);
   const lastVolSess = [...sess].reverse().find(s => s.vol > 0);
   const hasStrength = !!lastStrengthSess;
 
-  const scoreForza = hasStrength ? Math.min((lastStrengthSess.maxE1rm / maxE1rmHistory) * 100, 100) : 0;
+  const scoreForza = hasStrength ? Math.min((e1rmOf(lastStrengthSess, liftSel) / maxE1rmHistory) * 100, 100) : 0;
   const scoreLavoro = lastVolSess ? Math.min((lastVolSess.vol / maxVolHistory) * 100, 100) : 0;
   const scoreReadiness = currReadiness;
   const scoreCNS = Math.min((currCNS / cnsRecord) * 100, 100);
@@ -857,15 +904,17 @@ export function renderAnalytics() {
   ctxPeaking.style.display = 'block';
   peakingPlaceholder.style.display = 'none';
 
-  // Aggregazione: volume normalizzato per sessione + picco e1RM
+  // Aggregazione: volume normalizzato per sessione + picco e1RM dell'alzata scelta.
+  // e1RM = null (non 0) nelle settimane senza dati per quell'alzata → la linea salta il
+  // buco (spanGaps) invece di crollare a zero (niente più tratto morto a zero).
   const weeklyVolNorm = []; // kg / sessione
-  const weeklyInt = []; // e1RM max
+  const weeklyInt = []; // e1RM dell'alzata scelta (null = assente quella settimana)
   peakWeeks.forEach(w => {
   const wSess = sess.filter(s => s.week === w);
   const sumVol = wSess.reduce((a, b) => a + (b.vol || 0), 0);
-  const maxE1rm = Math.max(...wSess.map(s => s.maxE1rm || 0), 0);
+  const maxE1rm = Math.max(...wSess.map(s => e1rmOf(s, liftSel)), 0);
   weeklyVolNorm.push(parseFloat((sumVol / wSess.length).toFixed(0)));
-  weeklyInt.push(maxE1rm);
+  weeklyInt.push(maxE1rm > 0 ? maxE1rm : null);
   });
 
   // Badge: richiede ≥ 3 settimane consecutive con dati sufficienti
@@ -881,8 +930,10 @@ export function renderAnalytics() {
   badge.style.display = 'inline-block';
   const lastVol = weeklyVolNorm[weeklyVolNorm.length - 1];
   const prevVol = weeklyVolNorm[weeklyVolNorm.length - 2];
-  const lastInt = weeklyInt[weeklyInt.length - 1];
-  const prevInt = weeklyInt[weeklyInt.length - 2];
+  // Ultimi due e1RM NON-null: le settimane senza l'alzata scelta sono buchi, non zeri.
+  const intVals = weeklyInt.filter(v => v != null);
+  const lastInt = intVals[intVals.length - 1] || 0;
+  const prevInt = intVals[intVals.length - 2] || 0;
 
   if (lastVol < prevVol && lastInt >= prevInt && lastInt > 0) {
   badge.textContent = ' Peaking Ottimale';
@@ -907,7 +958,7 @@ export function renderAnalytics() {
   datasets: [
   {
   type: 'line',
-  label: 'e1RM (kg)',
+  label: liftSel ? `e1RM — ${liftSel} (kg)` : 'e1RM (kg)',
   data: weeklyInt,
   borderColor: 'oklch(0.82 0.13 88)',
   backgroundColor: 'oklch(0.82 0.13 88 / .08)',
@@ -916,6 +967,7 @@ export function renderAnalytics() {
   pointBackgroundColor: 'oklch(0.82 0.13 88)',
   yAxisID: 'y-int',
   tension: 0.3,
+  spanGaps: true,
   fill: false
   },
   {
@@ -1502,18 +1554,11 @@ export function renderAthProgressi() {
   }
 
   // ── e1RM trend line chart con selector esercizi ──────────
-  const allExNames = [...new Set(
-  all.flatMap(s => Object.keys(s.e1rmPerExercise || {}))
-  )].filter(Boolean).sort();
-
-  const filterEl2 = document.getElementById('ap-e1rm-filter');
   // "Tutti" unisce in una linea il massimo di esercizi DIVERSI (squat un giorno, panca il giorno dopo)
   // → finti crolli. Senza scelta salvata si parte dall'esercizio con più dati; "Tutti" resta selezionabile.
-  const _exCount = {};
-  all.forEach(s => Object.entries(s.e1rmPerExercise || {}).forEach(([n, v]) => { if (v > 0) _exCount[n] = (_exCount[n] || 0) + 1; }));
-  const _defaultEx = Object.keys(_exCount).sort((a, b) => _exCount[b] - _exCount[a])[0] || '';
-  const _savedEx = localStorage.getItem('ap_e1rm_ex');
-  const savedExFilter = (_savedEx !== null && (_savedEx === '' || allExNames.includes(_savedEx))) ? _savedEx : _defaultEx;
+  const { lift: savedExFilter, allExNames } = pickE1rmLift(all, localStorage.getItem('ap_e1rm_ex'));
+
+  const filterEl2 = document.getElementById('ap-e1rm-filter');
   if (filterEl2 && allExNames.length > 0) {
   filterEl2.innerHTML = `
   <select onchange="localStorage.setItem('ap_e1rm_ex',this.value);renderAthProgressi()"

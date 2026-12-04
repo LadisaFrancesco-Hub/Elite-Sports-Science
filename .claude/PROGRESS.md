@@ -83,6 +83,39 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Analytics coach — e1RM per-alzata reale (v7.53, 2026-12-04)** — DEPLOYATO (commit `__COMMIT__`;
+verifica live `curl …/sw.js` = `v7.53`). **Nuova direzione ECC scelta dal coach = correttezza/UX
+analytics**, partendo dalla sua domanda #1 ("e1RM ma su quale esercizio?"). Audit onesto di persona
+(2 Explore su `analytics.js`/`workout.js`): la card/trend **"e1RM Max"** usava `s.maxE1rm` = **miglior
+e1RM tra TUTTI gli esercizi della seduta** (`workout.js:1299`) → mischia alzate diverse settimana per
+settimana, come trend di forza non significa nulla; lo stesso `maxE1rm` ambiguo alimentava anche l'asse
+**"Forza Max"** del radar e la **linea del Peaking** (da cui il tratto piatto a 0 nelle settimane di sola
+ipertrofia). **Scoperta chiave**: il problema era **già risolto bene** nella vista atleta
+*"I miei progressi"* (`renderAthProgressi`, selettore con default sull'alzata più allenata, "Tutti",
+persistenza) → **portato lo stesso pattern nella vista coach, non reinventato**. Scope scelto dal coach =
+**completo e coerente** (un selettore guida i 3 grafici). **Fix**: (1) nuovo helper condiviso
+`pickE1rmLift(sessions, savedValue)→{lift, allExNames}` in `analytics.js` (+ accessor `e1rmOf(s, lift)`),
+che **dedup-lica** la logica prima duplicata in `renderAthProgressi`; (2) selettore `#an-e1rm-lift` nel
+pannello coach, chiave localStorage **per-atleta** `coachOS_an_e1rm_lift_<athId>` (athId bacato
+nell'handler → niente dipendenza da `window.appState`), `onchange`→`renderAnalytics()`; (3) spark card
+e1RM legge `e1rmOf(s,liftSel)` + label col nome alzata (`e1RM — <lift>` / `e1RM Max (misti)`), headline =
+ultimo valore reale (niente "0" se l'alzata non è stata allenata l'ultima settimana); (4) radar "Forza
+Max" = forza sull'alzata scelta vs il suo picco storico; (5) linea Peaking = e1RM dell'alzata scelta con
+**`null` + `spanGaps:true`** (buchi invece di zeri), badge che legge gli ultimi due e1RM **non-null**.
+**Verifica Chromium reale** (fixture Squat 6 sedute / Panca 3 / W3 senza Squat, import ES module, vero
+`renderAnalytics`): default=Squat, selettore con "Tutti"+2 alzate, cambio alzata aggiorna spark+radar+
+Peaking, W3=buco nella linea, headline Panca=66 (ultimo reale, non 0), "Tutti" ripristina il vecchio
+`maxE1rm`, atleta senza dati→selettore vuoto senza crash; `node --check` OK; **0 errori/0 warning**
+console; screenshot a regressione estetica 0. **Gate `/code-review high`**: 1 finding reale = nome alzata
+non-escaped nell'`innerHTML` della spark card (stessa classe XSS blindata in v7.46) → **corretto** con
+`escHtml(liftSel)` (le `<option>` già escapavano; le label Chart.js sono su canvas → sicure). Nessun
+tocco a DB/cloud/RLS → e2e RLS non necessario. Bump asset-version 7.52→7.53 (sw.js + index.html).
+**Prossimi round possibili** (stessa direzione analytics, già discussi col coach): **radar onesto**
+("vs picco storico" senza 2° poligono visibile; normalizzazione mista degli assi); **insight affidabili**
+(verifica allarme Monotonia 6.31 implausibile sui dati reali; soglie anti-falso-allarme; sbloccare ACWR
+Campo); **badge Peaking dalla fase programmata reale** (`s.phase`) invece che ricalcolata dai delta volume.
+Piano: `~/.claude/plans/buonasera-claude-avrei-bisogno-declarative-origami.md`.
+
 **Refactor/dedup — Round 2: `sendChatMessage` unifica i 5 invii chat ottimistici (v7.52, 2026-12-04)** —
 DEPLOYATO (commit `db6c77a`; auto-deploy non scattato → fallback `create_deployment` `dpl_DNFq…`
 production; live `coach-os-lime.vercel.app/sw.js` = `v7.52` + `sendChatMessage` presente in `utils.js`
@@ -452,22 +485,27 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = refactor/dedup (round 1+2 FATTI)
+### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = correttezza/UX analytics (round 1 FATTO)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
-> tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Direzione corrente scelta dal
-> coach = refactor/dedup**. **Round 1 FATTO e DEPLOYATO (v7.51)**: `reconcilePending` unifica i 3
-> reconcile* offline. **Round 2 FATTO e DEPLOYATO (v7.52)**: `sendChatMessage` unifica i 5 invii chat
-> ottimistici (vedi changelog). Piani: `~/.claude/plans/zippy-bouncing-crown.md` (r1),
-> `~/.claude/plans/zany-cuddling-hickey.md` (r2).
+> tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Refactor/dedup**: round 1 (v7.51
+> `reconcilePending`) + round 2 (v7.52 `sendChatMessage`) FATTI; round 3 (dedup upsert sessioni via
+> `syncRow`) resta disponibile ma **messo in pausa**. **Direzione corrente scelta dal coach = correttezza/UX
+> analytics** (le stats sono il differenziatore, `[[icp-and-stats-tension]]`). **Round 1 FATTO e DEPLOYATO
+> (v7.53)**: e1RM per-alzata reale nella vista coach (selettore + helper `pickE1rmLift` condiviso; spark/
+> radar Forza/linea Peaking guidati dall'alzata scelta). Piano:
+> `~/.claude/plans/buonasera-claude-avrei-bisogno-declarative-origami.md`.
 
 **Cosa fare all'apertura della prossima chat:**
-1. **Far scegliere al coach**: continuare refactor/dedup con il **round 3** = dedup upsert **sessioni**
-   (`saveSess` + `endWorkout`×2 — il ramo `_saveAndSend` + il ramo "skip") via un gemello single-item
-   `syncRow` (fratello di `reconcilePending`/`sendChatMessage`); NB più delicato dei messaggi: diverge
-   su `updateCloudStatus` on/off (coach no, atleta sì), wording toast, merge-on-existing → serve
-   plumbing `{showStatus, onError}`, tocca l'hot-path del salvataggio sessione → verifica Chromium +
-   valutare e2e JWT. **Oppure** cambiare direzione. Altre direzioni ECC pendenti (le stats sono il
-   differenziatore): **correttezza analytics** (altri round calcoli); **performance/peso** (app.js
+1. **Far scegliere al coach** il prossimo round analytics (già discussi, in ordine di impatto):
+   **(a) radar onesto** — il titolo "Stato Attuale vs Picco Storico" promette un confronto ma si
+   disegna **un solo poligono** (`analytics.js:~840`, `datasets:[{…}]` singolo); inoltre gli assi hanno
+   normalizzazioni miste (Readiness assoluto 0-100; HRV vs media 30gg **tagliato a 100** → nasconde la
+   supercompensazione; SNC/Forza/Lavoro vs picco personale) → o 2° poligono reale o unificare + rinominare.
+   **(b) insight affidabili** — verificare l'allarme **Monotonia 6.31** (implausibile post-fix v7.43, ~0.87
+   atteso: dati demo/vecchi? sRPE gonfiato? settimana anomala?) sui dati reali, alzare soglie minime
+   anti-falso-allarme, chiarire come sbloccare **ACWR Campo** (serve `sessionType≠Palestra`). **(c) badge
+   Peaking dalla fase programmata reale** (`s.phase`) invece che ricalcolata dai delta volume (`analytics.js:
+   ~930`). **Oppure** cambiare direzione: refactor/dedup round 3 (`syncRow`); **performance/peso** (app.js
    ~7159 righe); **correttezza DB/RLS** (tocca Supabase → e2e RLS). Piano d'insieme:
    `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
 2. **Motore audit** = agent ECC pertinente alla direzione (es. `ecc:code-reviewer`,
