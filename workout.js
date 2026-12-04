@@ -1203,7 +1203,7 @@ for (let l = 0; l < actualSet; l++) {
 //    Per ogni set completato (pallino.done):
 //      - Usa i dati del realLog se disponibili (priorità assoluta)
 //      - Accumula volume totale (esclude VBT m/s)
-//      - Stima e1RM con formula Brzycki-like (solo ≤6 reps effettive)
+//      - Stima e1RM con formula Epley (fino a ~10 reps effettive)
 //      - Aggiorna KPI nella UI: vol, e1rm, e1rmDom, e1rmNDom
 //      - Persiste pallini e realLog in localStorage (anti-crash iOS)
 //      - Se tutti i set completati: crea/aggiorna sessione nel DB
@@ -1291,11 +1291,12 @@ let sKg  = parseFloat(targetKg)  || 0;
                 exVol         += actualVol;
 
                 // Stima e1RM — formula Epley semplificata
-                // Limite scientifico: efficace solo per ≤6 reps effettive (sRep + RIR)
+                // Limite scientifico: Epley resta ragionevole fino a ~10 reps effettive (sRep + RIR).
+                // Oltre, la stima degrada → esclusa. (≤6 era troppo stretto per il lavoro in ipertrofia.)
                 if (sRep > 0 && sKg > 0 && !isSpeed) {
                     let rirVal       = parseInt(ex.rir);
                     let effectiveReps = sRep + (isNaN(rirVal) ? 0 : rirVal);
-                    if (effectiveReps > 0 && effectiveReps <= 6) {
+                    if (effectiveReps > 0 && effectiveReps <= 10) {
                         let est1rm = sKg * (1 + (effectiveReps / 30));
                         if (est1rm > maxE1rm) maxE1rm = est1rm;
                         if (ex.arm === 'Dom'  && est1rm > e1rmDom)  e1rmDom  = est1rm;
@@ -2873,13 +2874,13 @@ export function _resetCircuitUI(circuitIdx, ex) {
 /**
  * _checkSetPR(ex, rep, kg, athId)
  * Restituisce l'e1RM stimato SE supera il massimo storico per quell'esercizio,
- * altrimenti null. Usa formula Epley con RIR. Valida solo per ≤6 reps effettive.
+ * altrimenti null. Usa formula Epley con RIR. Valida fino a ~10 reps effettive.
  */
 function _checkSetPR(ex, rep, kg, athId) {
     if (!ex || !rep || !kg || ex.trackE1rm === false) return null;
     const rirVal = parseInt(ex.rir);
     const effectiveReps = rep + (isNaN(rirVal) ? 0 : rirVal);
-    if (effectiveReps <= 0 || effectiveReps > 6) return null;
+    if (effectiveReps <= 0 || effectiveReps > 10) return null;
 
     const newE1rm = kg * (1 + effectiveReps / 30);
 

@@ -83,6 +83,26 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**e1RM — tetto reps 6→10 + backfill storico (v7.54, 2026-12-04)** — DEPLOYATO (commit `__COMMIT754__`).
+Follow-up immediato di v7.53: il coach ha segnalato che **non vedeva il selettore** su Andrea Leali.
+**Root cause verificata su Supabase** (non indovinata): Andrea ha 64 sessioni, **0 con e1RM**
+(`e1rm_per_exercise={}`, `max_e1rm=0` ovunque) pur **registrando kg+reps** (`done_per_exercise` pieno).
+Motivo: il calcolo e1RM scattava **solo per reps effettive (reps+RIR) ≤ 6** (`workout.js:1298` e
+`_checkSetPR` `:2882`), tarato sulla forza pura; Andrea allena **ipertrofia (6-15 reps, con RIR)** → e1RM
+**mai** calcolato → card/radar Forza/Peaking/selettore vuoti per lui e per ogni atleta ipertrofico. Il
+selettore v7.53 era corretto: nascosto perché `e1rmPerExercise` vuoto. **Decisione del coach (S&C)**:
+alzare il tetto a **≤10 reps effettive** (Epley ragionevole fino a ~10; esclude 12-15 dove degrada) +
+**ricalcolare lo storico**. **Fix client**: soglia `6→10` nei 2 siti (`updateLiveTotals` + `_checkSetPR`) +
+commenti (sessioni **future**). **Backfill cloud** (SQL, una tantum): `e1rm_per_exercise` + `max_e1rm`
+ricalcolati via Epley dai `done_per_exercise` già salvati (reps 1-10, kg>2.5, esclusi speed/≤2.5kg), solo
+sulle righe con e1RM vuoto (additivo) → **22 sessioni aggiornate** (tutte di Andrea; 17 alzate distinte).
+NB il backfill **non ha il RIR storico** (non salvato per-set) → valori leggermente conservativi vs il
+live, differenza trascurabile. **Dry-run prima dell'UPDATE** (valori verificati a mano: Leg Press 160×6→192,
+Calf Raises 15 reps correttamente esclusa); `RETURNING` id catturati per rollback. Il selettore si accende
+al **reload** (analytics v7.53 legge `e1rmPerExercise` dal cloud ora popolato). `node --check` workout.js OK.
+Bump asset-version 7.53→7.54. **Rollback backfill** (se servisse): `update sessions set
+e1rm_per_exercise='{}'::jsonb, max_e1rm=0 where id in (22 id `live_end_*` nel log di sessione)`.
+
 **Analytics coach — e1RM per-alzata reale (v7.53, 2026-12-04)** — DEPLOYATO (commit `8909973`;
 verifica live `curl …/sw.js` = `v7.53`). **Nuova direzione ECC scelta dal coach = correttezza/UX
 analytics**, partendo dalla sua domanda #1 ("e1RM ma su quale esercizio?"). Audit onesto di persona
