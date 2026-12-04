@@ -83,6 +83,48 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Refactor/dedup — Round 2: `sendChatMessage` unifica i 5 invii chat ottimistici (v7.52, 2026-12-04)** —
+DEPLOYATO (commit `db6c77a`; auto-deploy non scattato → fallback `create_deployment` `dpl_DNFq…`
+production; live `coach-os-lime.vercel.app/sw.js` = `v7.52` + `sendChatMessage` presente in `utils.js`
+live, verificati via curl). Scope scelto dal coach = **Messaggi** (opzione "consigliata", rischio più
+basso). **Audit onesto verificato di persona** (2 Explore): i 5 siti di invio messaggio condividono la
+**coda** ottimistica (build msg `crypto.randomUUID()`+`_synced:false` → push in `DB.messages[athId]` →
+`saveDB` → `upsert(messageCloudRow)` → on-success `_synced=true`+`saveDB`), differendo solo su
+`from_type`, `read_at` condizionale, campi media, wording toast, `persist`, `updateMsgBadge`. **Escluso
+onestamente** `saveAnnotations` (outlier reale: `.insert().select().single()` con id **server-assegnato**,
+non ottimistico, campo `annotations` → forzarlo sarebbe gold-plating). **Fix**: nuovo `export
+sendChatMessage(athId, {from_type, content, read_at, media_url, media_type, persist=true, onError})` in
+`utils.js` = **gemello single-item di `reconcilePending`** (parte ottimistica sincrona → ritorno sincrono
+del `msg`; coda cloud in `.then/.catch` in background). I 5 siti (`_doNudge`, `sendMessageCoach`,
+`sendMessageAthleta`, `onFormCheckPick` in app.js; riepilogo `_saveAndSend` in workout.js) diventano
+call-site sottili; i side-effect di contesto (render coach vs atleta, push notification, toast successo,
+`updateMsgBadge`, `input.disabled`) **restano nei caller**, il toast d'errore passa via `onError`.
+`persist:false` preserva il quirk storico del nudge (non salva in locale; entrambi i caller `nudgeAthlete`/
+`nudgeSilent` fanno `await saveDB()` dopo). Import `messageCloudRow` rimosso da app.js (ora inutilizzato;
+resta in workout.js per i reconcile). **Onestà sulle differenze introdotte** (NON byte-identico al 100%
+come il Round 1, ma rischio ~zero): (1) `console.error` aggiunto dove gli errori erano inghiottiti → il
+riepilogo fine-allenamento **smette di essere un silent-failure**; (2) push/toast girano ottimisticamente
+invece che dopo l'`await` dell'upsert (la push è indipendente dall'esito; `reconcileUnsyncedMessages`
+resta la rete di sicurezza). **Verifica Chromium reale** (metodo Round 1 — client Supabase **stubbato** per
+catturare table+rows): funzione = la NUOVA via `.toString()`, `DB` del modulo = stessa istanza via
+`import('./state.js')`; **successo** atleta → msg con id UUID+`_synced:false`, in `DB.messages`, riga
+`messages` con 5 colonne `messageCloudRow` senza `_synced`, `saveDB`×1 pre-upsert, on-resolve `_synced→true`
++`saveDB`×2; **media+read_at** coach → riga 8 colonne; **atleta** → riga senza `read_at`; **errore** stub →
+`onError` invocato (toast), `_synced` resta `false`, `console.error` emesso; **persist:false** → `saveDB`
+NON chiamato, msg comunque in DB+upsertato; **offline** (no client) → msg in DB, nessun upsert, nessun
+crash; **idempotenza** UUID. `node --check` OK su utils/app/workout/sw; **0 errori console** a parte lo
+`console.error` atteso dell'errore stubbato. Gate `/code-review high`: **tutti i candidati REFUTED in modo
+costruibile** (metodologia recall-biased sovra-emessa → verificati di persona: "data-loss window" falso
+perché `saveDB` schedula via `setTimeout` — l'`await` non ha mai atteso la scrittura — e il nuovo codice
+salva *prima* del render invece che dopo; `updateMsgBadge` ancora presente; `_synced` non usato nel render
+chat → nessun flash). **e2e JWT reale valutato ridondante** (come Round 1): non cambia *cosa* si scrive
+(`messageCloudRow` immutato), né tabella né RLS `*_messages` (validata in v7.42). Nessuna migrazione, nessun
+tocco cloud/RLS. Net −50 righe di copia-incolla negli hot-path → 1 helper (+44) + call-site sottili. Bump
+asset-version 7.51→7.52 (sw.js + index.html). Piano: `~/.claude/plans/zany-cuddling-hickey.md`.
+**Prossimo round refactor possibile**: dedup upsert **sessioni** (`saveSess` + `endWorkout`×2 via gemello
+`syncRow` — tocca gli hot-path del salvataggio sessione, serve flag status/onError) — oppure far
+riscegliere direzione al coach.
+
 **Refactor/dedup — Round 1: `reconcilePending` unifica i 3 reconcile* offline (v7.51, 2026-12-02)** —
 DEPLOYATO (commit `27763bd`; auto-deploy non scattato → fallback `create_deployment` `dpl_MNim…`
 production; live `coach-os-lime.vercel.app/sw.js` = `v7.51` + `reconcilePending` presente in `utils.js`
@@ -410,19 +452,23 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = refactor/dedup (round 1 FATTO)
+### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = refactor/dedup (round 1+2 FATTI)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
 > tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Direzione corrente scelta dal
 > coach = refactor/dedup**. **Round 1 FATTO e DEPLOYATO (v7.51)**: `reconcilePending` unifica i 3
-> reconcile* offline (vedi changelog). Piano: `~/.claude/plans/zippy-bouncing-crown.md`.
+> reconcile* offline. **Round 2 FATTO e DEPLOYATO (v7.52)**: `sendChatMessage` unifica i 5 invii chat
+> ottimistici (vedi changelog). Piani: `~/.claude/plans/zippy-bouncing-crown.md` (r1),
+> `~/.claude/plans/zany-cuddling-hickey.md` (r2).
 
 **Cosa fare all'apertura della prossima chat:**
-1. **Far scegliere al coach**: continuare refactor/dedup con il **round 2** (dedup delle upsert a
-   singolo item in `app.js` — sessioni ×2 `saveSess`/`endWorkout` + messaggi ×4 `_doNudge`/
-   `sendMessage*`; stesso pattern di oggi ma tocca gli **hot-path del salvataggio live** → verifica
-   più pesante, valutare e2e JWT reale), **oppure** cambiare direzione. Altre direzioni ECC pendenti
-   (le stats sono il differenziatore): **correttezza analytics** (altri round calcoli); **performance/
-   peso** (app.js ~7159 righe); **correttezza DB/RLS** (tocca Supabase → e2e RLS). Piano d'insieme:
+1. **Far scegliere al coach**: continuare refactor/dedup con il **round 3** = dedup upsert **sessioni**
+   (`saveSess` + `endWorkout`×2 — il ramo `_saveAndSend` + il ramo "skip") via un gemello single-item
+   `syncRow` (fratello di `reconcilePending`/`sendChatMessage`); NB più delicato dei messaggi: diverge
+   su `updateCloudStatus` on/off (coach no, atleta sì), wording toast, merge-on-existing → serve
+   plumbing `{showStatus, onError}`, tocca l'hot-path del salvataggio sessione → verifica Chromium +
+   valutare e2e JWT. **Oppure** cambiare direzione. Altre direzioni ECC pendenti (le stats sono il
+   differenziatore): **correttezza analytics** (altri round calcoli); **performance/peso** (app.js
+   ~7159 righe); **correttezza DB/RLS** (tocca Supabase → e2e RLS). Piano d'insieme:
    `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
 2. **Motore audit** = agent ECC pertinente alla direzione (es. `ecc:code-reviewer`,
    `ecc:performance-optimizer`, `ecc:database-reviewer`) + Explore; poi **triage onesto** (veri vs
