@@ -83,7 +83,7 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
-**Analytics coach — e1RM per-alzata reale (v7.53, 2026-12-04)** — DEPLOYATO (commit `__COMMIT__`;
+**Analytics coach — e1RM per-alzata reale (v7.53, 2026-12-04)** — DEPLOYATO (commit `8909973`;
 verifica live `curl …/sw.js` = `v7.53`). **Nuova direzione ECC scelta dal coach = correttezza/UX
 analytics**, partendo dalla sua domanda #1 ("e1RM ma su quale esercizio?"). Audit onesto di persona
 (2 Explore su `analytics.js`/`workout.js`): la card/trend **"e1RM Max"** usava `s.maxE1rm` = **miglior
