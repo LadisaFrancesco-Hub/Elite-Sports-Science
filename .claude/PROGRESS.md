@@ -83,7 +83,7 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
-**e1RM — tetto reps 6→10 + backfill storico (v7.54, 2026-12-04)** — DEPLOYATO (commit `__COMMIT754__`).
+**e1RM — tetto reps 6→10 + backfill storico (v7.54, 2026-12-04)** — DEPLOYATO (commit `a8e80d2`).
 Follow-up immediato di v7.53: il coach ha segnalato che **non vedeva il selettore** su Andrea Leali.
 **Root cause verificata su Supabase** (non indovinata): Andrea ha 64 sessioni, **0 con e1RM**
 (`e1rm_per_exercise={}`, `max_e1rm=0` ovunque) pur **registrando kg+reps** (`done_per_exercise` pieno).
