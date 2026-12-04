@@ -22,7 +22,7 @@
 import { DB, appState, EXERCISE_LIBRARY, KEY } from './state.js';
 import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus,
          mesoWeekFromDate, sessionsForWeek, sessionCloudRow, messageCloudRow,
-         reconcilePending } from './utils.js';
+         reconcilePending, sendChatMessage } from './utils.js';
 
 
 // ─────────────────────────────────────────────────────────────
@@ -3136,18 +3136,10 @@ export function endWorkout() {
         const parts  = [sessName, volStr, e1Str, `RPE ${_rpe}`, stars].filter(Boolean);
         const msgBody = parts.join(' · ') + (note ? `\n${note}` : '');
 
-        // Ottimistico + reconcile: il riepilogo appare subito e viene
-        // risincronizzato da reconcileUnsyncedMessages() se offline.
-        const sumMsg = { id: crypto.randomUUID(), athlete_id: athId, from_type: 'athlete', content: msgBody, created_at: new Date().toISOString(), _synced: false };
-        if (!DB.messages) DB.messages = {};
-        if (!DB.messages[athId]) DB.messages[athId] = [];
-        DB.messages[athId].push(sumMsg);
-        window.saveDB?.();
+        // Ottimistico + reconcile (vedi sendChatMessage): il riepilogo appare subito e
+        // viene risincronizzato da reconcileUnsyncedMessages() se offline.
+        sendChatMessage(athId, { from_type: 'athlete', content: msgBody });
         window.updateMsgBadge?.();
-        if (window.mySupabase) {
-            window.mySupabase.from('messages').upsert([messageCloudRow(sumMsg)])
-                .then(({ error }) => { if (!error) { sumMsg._synced = true; window.saveDB?.(); } });
-        }
 
         toast('Inviato al coach!');
         _closeSheet();

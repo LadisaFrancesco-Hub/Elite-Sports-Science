@@ -14,11 +14,12 @@
 
 import { DB, appState, KEY, EXERCISE_LIBRARY, PROGRAM_TEMPLATES, rpeDescs, starDescs } from './state.js';
 import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus, playEntrance,
-         ensureBlocks, mesoWeekFromDate, activeBlock, sessionsForWeek, activeScheduledDays, sessionCloudRow, messageCloudRow,
+         ensureBlocks, mesoWeekFromDate, activeBlock, sessionsForWeek, activeScheduledDays, sessionCloudRow,
          uploadFormCheckVideo, hydrateMediaBubbles, mediaBubbleHtml,
          signFormCheckUrl, hasAnnotations, videoContentRect, drawAnnotationShapes,
          activeMomentShapes, annotationMoments,
          uploadProgressPhoto, signProgressPhotoUrl, hydratePhotoThumbs,
+         sendChatMessage,
          PROGRESS_PHOTO_BUCKET } from './utils.js';
 
 // Importazioni circolari risolte: questi moduli importano da state+utils,
@@ -1362,18 +1363,8 @@ async function _doNudge(athId) {
   ? `Ciao ${firstName}! Pronti a iniziare? Registra il tuo primo allenamento quando vuoi 💪`
   : `Ciao ${firstName}, non registri un allenamento da ${days} giorni. Tutto ok? Ci sei? 💪`;
 
-  // id UUID client + _synced → reconcileUnsyncedMessages() lo recupera se offline.
-  const msg = { id: crypto.randomUUID(), athlete_id: athId, from_type: 'coach', content,
-  created_at: new Date().toISOString(), read_at: new Date().toISOString(), _synced: false };
-  if (!DB.messages[athId]) DB.messages[athId] = [];
-  DB.messages[athId].push(msg);
-
-  try {
-  if (window.mySupabase) {
-  const { error } = await window.mySupabase.from('messages').upsert([messageCloudRow(msg)]);
-  if (!error) msg._synced = true;
-  }
-  } catch (e) { console.warn('[nudge] messaggio non sincronizzato:', e); }
+  // Ottimistico + reconcile (persist:false = quirk storico del nudge: non salva in locale).
+  sendChatMessage(athId, { from_type: 'coach', content, read_at: new Date().toISOString(), persist: false });
   _sendPushNotification('athlete', athId, ' Il coach ti cerca', content.slice(0, 80), 'coach-reply');
   return firstName;
 }
@@ -6507,24 +6498,11 @@ export async function sendMessageCoach() {
   input.value = '';
   input.disabled = true;
 
-  // Ottimistico: il messaggio appare subito e viene risincronizzato da
-  // reconcileUnsyncedMessages() se l'upsert fallisce (offline). id UUID client
-  // → upsert idempotente, il realtime rimatcha per id (nessun duplicato).
-  const msg = { id: crypto.randomUUID(), athlete_id: athId, from_type: 'coach', content, created_at: new Date().toISOString(), read_at: new Date().toISOString(), _synced: false };
-  if (!DB.messages) DB.messages = {};
-  if (!DB.messages[athId]) DB.messages[athId] = [];
-  DB.messages[athId].push(msg);
+  // Ottimistico + reconcile (vedi sendChatMessage): il coach legge il proprio msg (read_at).
+  sendChatMessage(athId, { from_type: 'coach', content, read_at: new Date().toISOString(),
+    onError: () => toast('Messaggio salvato — sync al ritorno online.') });
   input.disabled = false;
   renderMessaggi();
-  await saveDB();
-
-  if (window.mySupabase) {
-    try {
-      const { error } = await window.mySupabase.from('messages').upsert([messageCloudRow(msg)]);
-      if (!error) { msg._synced = true; await saveDB(); }
-      else { toast('Messaggio salvato — sync al ritorno online.'); }
-    } catch (e) { toast('Messaggio salvato — sync al ritorno online.'); }
-  }
   _sendPushNotification('athlete', athId, ' Messaggio dal Coach', content.slice(0, 80), 'coach-reply');
 }
 
@@ -6571,22 +6549,11 @@ export async function sendMessageAthleta() {
   input.value = '';
   input.disabled = true;
 
-  // Ottimistico + reconcile (vedi sendMessageCoach).
-  const msg = { id: crypto.randomUUID(), athlete_id: athId, from_type: 'athlete', content, created_at: new Date().toISOString(), _synced: false };
-  if (!DB.messages) DB.messages = {};
-  if (!DB.messages[athId]) DB.messages[athId] = [];
-  DB.messages[athId].push(msg);
+  // Ottimistico + reconcile (vedi sendChatMessage): l'atleta NON legge il proprio msg (no read_at).
+  sendChatMessage(athId, { from_type: 'athlete', content,
+    onError: () => toast('Messaggio salvato — sync al ritorno online.') });
   input.disabled = false;
   renderAthleteChat();
-  await saveDB();
-
-  if (window.mySupabase) {
-    try {
-      const { error } = await window.mySupabase.from('messages').upsert([messageCloudRow(msg)]);
-      if (!error) { msg._synced = true; await saveDB(); }
-      else { toast('Messaggio salvato — sync al ritorno online.'); }
-    } catch (e) { toast('Messaggio salvato — sync al ritorno online.'); }
-  }
   _sendPushNotification('coach', null, ' Messaggio da Atleta', content.slice(0, 80), 'messaggi');
 }
 
@@ -6603,19 +6570,11 @@ export async function onFormCheckPick(side, inputEl) {
   try {
     const path = await uploadFormCheckVideo(file, athId);
     const from_type = isCoach ? 'coach' : 'athlete';
-    // id UUID client + _synced: il video è già caricato (media_url), se l'upsert
-    // del messaggio fallisce reconcileUnsyncedMessages() lo recupera.
-    const msg = { id: crypto.randomUUID(), athlete_id: athId, from_type, content: caption, media_url: path, media_type: 'video', created_at: new Date().toISOString(), _synced: false };
-    if (isCoach) msg.read_at = new Date().toISOString();
-    if (!DB.messages) DB.messages = {};
-    if (!DB.messages[athId]) DB.messages[athId] = [];
-    DB.messages[athId].push(msg);
-    await saveDB();
-    if (window.mySupabase) {
-      const { error } = await window.mySupabase.from('messages').upsert([messageCloudRow(msg)]);
-      if (!error) { msg._synced = true; await saveDB(); }
-      else { toast('Video salvato — sync al ritorno online.'); }
-    }
+    // Ottimistico + reconcile: il video è già caricato (media_url); se l'upsert del
+    // messaggio fallisce reconcileUnsyncedMessages() lo recupera. read_at solo per il coach.
+    sendChatMessage(athId, { from_type, content: caption, media_url: path, media_type: 'video',
+      read_at: isCoach ? new Date().toISOString() : undefined,
+      onError: () => toast('Video salvato — sync al ritorno online.') });
     if (isCoach) {
       renderMessaggi();
       _sendPushNotification('athlete', athId, ' Video dal Coach', 'Ti ha inviato un video', 'coach-reply');

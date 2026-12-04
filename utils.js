@@ -632,6 +632,50 @@ export function messageCloudRow(m) {
 }
 
 /**
+ * Invio ottimistico di un messaggio in chat (coach↔atleta). Fratello single-item di
+ * reconcilePending per la tabella `messages`: costruisce il msg con id UUID client +
+ * `_synced:false`, lo appende SUBITO a `DB.messages[athId]` (ottimistico), persiste e
+ * prova l'upsert cloud in background; su errore/offline resta `_synced:false` →
+ * reconcileUnsyncedMessages() lo recupera. id UUID → upsert idempotente, il realtime
+ * rimatcha per id (nessun duplicato). `messageCloudRow` esclude `_synced` dal cloud.
+ *
+ * Ritorno SINCRONO del `msg` creato: la parte ottimistica (build+push+saveDB) è sincrona
+ * → il caller può fare render/push notification/toast di successo subito. I side-effect
+ * specifici del contesto (render coach vs atleta, push, toast, updateMsgBadge, input)
+ * restano nel call-site (come reconcilePending lascia collect/after ai moduli).
+ *
+ *  - from_type  : 'coach' | 'athlete'.
+ *  - content    : testo del messaggio.
+ *  - read_at    : ISO se il mittente lo considera già letto (il coach legge i propri); altrimenti omesso.
+ *  - media_url / media_type : per i form-check video.
+ *  - persist    : se true (default) saveDB prima e dopo l'upsert; false per il nudge
+ *                 (comportamento storico: non persiste localmente).
+ *  - onError(e) : callback opzionale su errore/eccezione cloud (toast caller-specifico).
+ *                 Assente = silenzioso (come il nudge / il riepilogo _saveAndSend).
+ */
+export function sendChatMessage(athId, { from_type, content, read_at, media_url, media_type, persist = true, onError } = {}) {
+    const msg = { id: crypto.randomUUID(), athlete_id: athId, from_type, content,
+                  created_at: new Date().toISOString(), _synced: false };
+    if (read_at)    msg.read_at    = read_at;
+    if (media_url)  msg.media_url  = media_url;
+    if (media_type) msg.media_type = media_type;
+    if (!DB.messages) DB.messages = {};
+    if (!DB.messages[athId]) DB.messages[athId] = [];
+    DB.messages[athId].push(msg);
+    if (persist) window.saveDB?.();
+    if (window.mySupabase) {
+        window.mySupabase.from('messages').upsert([messageCloudRow(msg)])
+            .then(({ error }) => {
+                if (error) { console.error('[sendChatMessage]', error); onError?.(error); return; }
+                msg._synced = true;
+                if (persist) window.saveDB?.();
+            })
+            .catch((e) => { console.error('[sendChatMessage]', e); onError?.(e); });
+    }
+    return msg;
+}
+
+/**
  * Scheletro condiviso delle riconciliazioni offline (sessions/messages/wellness).
  * Centralizza il contratto comune: guard online/supabase → raccogli il pending →
  * (opz.) status 'saving' → upsert batch → on-error console+status → on-success
