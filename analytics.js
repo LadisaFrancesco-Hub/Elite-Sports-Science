@@ -74,6 +74,36 @@ const e1rmOf = (s, lift) => lift ? (s.e1rmPerExercise?.[lift] || 0) : (s.maxE1rm
 
 
 // ─────────────────────────────────────────────────────────────
+// Asse temporale "settimana" per CALENDARIO reale.
+// `s.week` è il numero di MICROCICLO, riusato a ogni blocco (1-4, 1-4, …):
+// come asse-tempo mescola mesi diversi nello stesso punto — verificato sui dati
+// reali (es. un `week=1` con sedute da giugno a ottobre). Tutti i trend/stat
+// settimanali vanno quindi raggruppati per settimana di calendario derivata da
+// `s.date`, non da `s.week` (che resta solo il contatore dell'editor schede).
+//   weekKeyOf(dateStr) → data del LUNEDÌ della settimana, stringa "YYYY-MM-DD"
+//                        (zero-padded ⇒ ordinamento alfabetico = cronologico).
+//   weekLabel(key)     → etichetta breve "DD/MM" per gli assi dei grafici.
+function weekKeyOf(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return null;
+  const dow = (d.getDay() + 6) % 7; // 0 = lunedì
+  d.setDate(d.getDate() - dow);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function weekLabel(key) {
+  if (!key) return '';
+  const [, m, d] = key.split('-');
+  return `${d}/${m}`;
+}
+// Giorni tra due chiavi-settimana (per il test di consecutività del badge Peaking).
+const weekSpanDays = (a, b) => (new Date(b).getTime() - new Date(a).getTime()) / 86400000;
+
+
+// ─────────────────────────────────────────────────────────────
 // 1. calculateACWR(athId)
 // Acute:Chronic Workload Ratio su due binari indipendenti (EWMA):
 //   Binario GYM   → tonnellaggio meccanico (kg)
@@ -99,6 +129,7 @@ const _ACWR_MIN_SPAN_DAYS = 21; // arco di calendario minimo (~3 sett.)
 const _ACWR_MIN_BASELINE = 8;   // campioni di ratio per fidarsi dello standard personale
 
 const _ACWR_COLOR = {
+  na:           'var(--muted)',
   insufficient: 'var(--muted)',
   low:          'var(--muted)',
   optimal:      'var(--green)',
@@ -107,6 +138,16 @@ const _ACWR_COLOR = {
 };
 
 function _acwrClassifyTrack(t) {
+  // Nessuna seduta di questo tipo → non applicabile (distinto da "poche sedute").
+  // Evita il falso "Dati insufficienti" perenne sugli atleti di sola palestra (Campo vuoto).
+  if (t.count === 0) {
+    return {
+      value: null, level: 'na', text: 'Non applicabile',
+      color: _ACWR_COLOR.na, z: null, baseline: null,
+      note: 'Nessuna seduta di questo tipo per l\'atleta.',
+    };
+  }
+
   // Gate dati per-binario (tempo reale + numerosità)
   if (t.count < _ACWR_MIN_SESSIONS || t.spanDays < _ACWR_MIN_SPAN_DAYS) {
     return {
@@ -190,8 +231,12 @@ export function calculateACWR(athId) {
     return { count: rows.length, spanDays, ratios, current: ratios.length ? ratios[ratios.length - 1] : 0 };
   };
 
-  const gym   = walkTrack(s.filter(x => x.sessionType === 'Palestra'), r => r.vol);
-  const field = walkTrack(s.filter(x => x.sessionType !== 'Palestra'), r => r.sRPE);
+  // Split per SEGNALE reale, non per la stringa `sessionType` (inquinata nei dati:
+  // a volte è il luogo "Palestra", a volte il nome della fase → verificato). Il
+  // Tonnellaggio è il track delle sedute con carico meccanico (vol>0); il Campo è
+  // solo per le sedute senza tonnellaggio ma con sRPE (condizionale/sport).
+  const gym   = walkTrack(s.filter(x => (x.vol || 0) > 0), r => r.vol);
+  const field = walkTrack(s.filter(x => (x.vol || 0) <= 0 && (x.sRPE || 0) > 0), r => r.sRPE);
 
   return { gym: _acwrClassifyTrack(gym), field: _acwrClassifyTrack(field) };
 }
@@ -248,19 +293,20 @@ export function renderE1rmChart(sessionFilter, exerciseFilter) {
   const oldMsg = document.getElementById('e1rm-empty-msg');
   if (oldMsg) oldMsg.remove();
 
-  // Picco massimo per settimana (cronologico)
+  // Picco massimo per settimana di CALENDARIO (cronologico) — non per microciclo.
   const cronoSess = [...validSess].sort((a, b) => new Date(a.date) - new Date(b.date));
-  const weeks = [...new Set(cronoSess.map(s => s.week))].sort((a, b) => a - b);
+  const weeks = [...new Set(cronoSess.map(s => weekKeyOf(s.date)).filter(Boolean))].sort();
   const e1rmMappa = {};
   weeks.forEach(w => { e1rmMappa[w] = 0; });
   cronoSess.forEach(s => {
+  const w = weekKeyOf(s.date);
   const val = exerciseFilter
   ? ((s.e1rmPerExercise && s.e1rmPerExercise[exerciseFilter]) || 0)
   : (s.maxE1rm || 0);
-  if (s.week && val > e1rmMappa[s.week]) e1rmMappa[s.week] = val;
+  if (w && val > e1rmMappa[w]) e1rmMappa[w] = val;
   });
 
-  const chartLabels = weeks.map(w => `Settimana ${w}`);
+  const chartLabels = weeks.map(w => `Sett. ${weekLabel(w)}`);
   const chartDataValues = weeks.map(w => e1rmMappa[w] || 0);
 
   const datasetLabel = exerciseFilter
@@ -381,11 +427,12 @@ export function renderAnalytics() {
   </div>`;
   }
 
-  // ── Dati aggregati per settimana ─────────────────────────
-  const weeks = [...new Set(sess.map(s => s.week))].sort((a, b) => a - b);
+  // ── Dati aggregati per settimana di CALENDARIO (non per microciclo) ──
+  const wkOf = s => weekKeyOf(s.date);
+  const weeks = [...new Set(sess.map(wkOf).filter(Boolean))].sort(); // chiavi "YYYY-MM-DD" ⇒ sort = cronologico
 
   // Settimane con almeno 2 sessioni — evita crolli falsi nei grafici di volume
-  const validWeeks = weeks.filter(w => sess.filter(s => s.week === w).length >= 2);
+  const validWeeks = weeks.filter(w => sess.filter(s => wkOf(s) === w).length >= 2);
 
   // ── c) SPARK CARDS — Volume / sRPE / e1RM ───────────────
   // e1RM: legge l'alzata scelta (e1rmOf) invece del max cross-esercizio ambiguo;
@@ -403,7 +450,7 @@ export function renderAnalytics() {
   // Media per settimana — usa validWeeks per vol/sRPE, tutte le settimane per e1RM
   const sparkWeeks = m.key === 'maxE1rm' ? weeks : validWeeks;
   const vals = sparkWeeks.map(w => {
-  const ws = sess.filter(s => s.week === w);
+  const ws = sess.filter(s => wkOf(s) === w);
   return ws.length ? ws.reduce((a, s) => a + m.read(s), 0) / ws.length : 0;
   });
   const maxV = Math.max(...vals, 0.01);
@@ -418,7 +465,7 @@ export function renderAnalytics() {
   <div class="spark-v" style="color:${m.color}">${m.fmt(cur)}</div>
   <div class="spark-bars"></div>
   <div class="spark-wlbls">
-  ${sparkWeeks.map(w => `<div class="swl">W${w}</div>`).join('')}
+  ${sparkWeeks.map(w => `<div class="swl">${weekLabel(w)}</div>`).join('')}
   </div>`;
   sw.appendChild(card);
 
@@ -567,7 +614,7 @@ export function renderAnalytics() {
   </div>`;
 
   if (lastWeek !== null) {
-  const lastWeekSess = sess.filter(s => s.week === lastWeek && s.sRPE > 0);
+  const lastWeekSess = sess.filter(s => wkOf(s) === lastWeek && s.sRPE > 0);
 
   if (lastWeekSess.length > 1) {
   // Monotonia di Foster: sui carichi GIORNALIERI dell'intera settimana
@@ -610,7 +657,7 @@ export function renderAnalytics() {
   padding:12px; border-radius:8px">
   <div style="font-size:10px; color:${mColor}; margin-bottom:6px;
   font-weight:700; text-transform:uppercase;">
-  INDICI DI FOSTER (Settimana ${lastWeek})
+  INDICI DI FOSTER (Settimana del ${weekLabel(lastWeek)})
   </div>
   <div style="display:flex; justify-content:space-between; align-items:center;">
   <div>
@@ -794,7 +841,9 @@ export function renderAnalytics() {
   const scoreLavoro = lastVolSess ? Math.min((lastVolSess.vol / maxVolHistory) * 100, 100) : 0;
   const scoreReadiness = currReadiness;
   const scoreCNS = Math.min((currCNS / cnsRecord) * 100, 100);
-  const scoreHRV = hasHrv ? Math.min((currHRV / hrvBaseline) * 100, 100) : 0;
+  // HRV: niente cap a 100 → la supercompensazione (ratio>100% vs baseline 30gg)
+  // deve essere VISIBILE, non appiattita sul riferimento.
+  const scoreHRV = hasHrv ? (currHRV / hrvBaseline) * 100 : 0;
 
   let scoreSimmetria = 100;
   if (lastUniSess) {
@@ -805,15 +854,33 @@ export function renderAnalytics() {
   scoreSimmetria = Math.max(100 - (diff / maxV) * 100, 0);
   }
 
+  // Riferimento personale (il "Picco Storico" del titolo): 100 su ogni asse
+  // normalizzato-vs-picco (Forza/Lavoro/SNC/HRV = 100% del proprio massimo/baseline;
+  // Readiness 100 = target). Disegnato come poligono tenue/tratteggiato così il
+  // confronto promesso dal titolo esiste davvero invece di un solo poligono.
+  // Factory (non un singleton): ogni Chart riceve un oggetto/array propri — Chart.js
+  // annota internamente il dataset, un riferimento condiviso tra due grafici darebbe guai.
+  const refDataset = () => ({
+  label: 'Riferimento (picco/baseline)',
+  data: [100, 100, 100],
+  backgroundColor: 'transparent',
+  borderColor: 'rgba(255,255,255,0.22)',
+  borderDash: [4, 4],
+  borderWidth: 1,
+  pointRadius: 0
+  });
+
   const sharedRadarOpts = {
   responsive: true,
   maintainAspectRatio: false,
   scales: {
   r: {
+  min: 0,
+  suggestedMax: 100, // normalmente 0–100; si espande se l'HRV supera il riferimento (supercompensazione)
   angleLines: { color: 'rgba(255,255,255,0.07)' },
   grid: { color: 'rgba(255,255,255,0.07)' },
   pointLabels: { color: '#8A939E', font: { size: 9, family: "'IBM Plex Mono', monospace", weight: '500' } },
-  ticks: { display: false, min: 0, max: 100 }
+  ticks: { display: false }
   }
   },
   plugins: { legend: { display: false } }
@@ -824,7 +891,7 @@ export function renderAnalytics() {
   type: 'radar',
   data: {
   labels: ['Readiness', hasHrv ? 'HRV' : 'HRV (n/d)', 'SNC (Tap)'],
-  datasets: [{
+  datasets: [refDataset(), {
   label: 'Recupero',
   data: [scoreReadiness, scoreHRV, scoreCNS],
   backgroundColor: 'oklch(0.72 0.16 52 / .16)',
@@ -843,7 +910,7 @@ export function renderAnalytics() {
   type: 'radar',
   data: {
   labels: [hasStrength ? 'Forza Max' : 'Forza (n/d)', 'Cap. Lavoro', isLsiStale ? 'LSI (vecchio)' : 'LSI'],
-  datasets: [{
+  datasets: [refDataset(), {
   label: 'Performance',
   data: [scoreForza, scoreLavoro, scoreSimmetria],
   backgroundColor: 'oklch(0.74 0.11 175 / .14)',
@@ -910,7 +977,7 @@ export function renderAnalytics() {
   const weeklyVolNorm = []; // kg / sessione
   const weeklyInt = []; // e1RM dell'alzata scelta (null = assente quella settimana)
   peakWeeks.forEach(w => {
-  const wSess = sess.filter(s => s.week === w);
+  const wSess = sess.filter(s => wkOf(s) === w);
   const sumVol = wSess.reduce((a, b) => a + (b.vol || 0), 0);
   const maxE1rm = Math.max(...wSess.map(s => e1rmOf(s, liftSel)), 0);
   weeklyVolNorm.push(parseFloat((sumVol / wSess.length).toFixed(0)));
@@ -920,14 +987,40 @@ export function renderAnalytics() {
   // Badge: richiede ≥ 3 settimane consecutive con dati sufficienti
   const badge = document.getElementById('peaking-badge');
 
-  // Controlla se le ultime 3 settimane in peakWeeks sono consecutive
+  // Controlla se le ultime 3 settimane in peakWeeks sono consecutive (calendario):
+  // 14 giorni esatti tra la terz'ultima e l'ultima chiave-lunedì.
   const hasThreeConsec = peakWeeks.length >= 3 &&
-  peakWeeks[peakWeeks.length - 1] - peakWeeks[peakWeeks.length - 3] === 2;
+  weekSpanDays(peakWeeks[peakWeeks.length - 3], peakWeeks[peakWeeks.length - 1]) === 14;
 
   if (!hasThreeConsec) {
   badge.style.display = 'none';
   } else {
   badge.style.display = 'inline-block';
+
+  // Fase PROGRAMMATA reale (colonna `phase`) dell'ultima settimana di calendario:
+  // è l'intento del coach, non un'inferenza dai delta di volume. Si usa la fase
+  // dell'ultima seduta della settimana (la più recente). Fallback all'euristica
+  // vol/e1RM solo se `phase` è assente (dati vecchi senza periodizzazione).
+  const lastWk = peakWeeks[peakWeeks.length - 1];
+  const lastWkSess = sess.filter(s => wkOf(s) === lastWk)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const lastPhase = (lastWkSess.length ? lastWkSess[lastWkSess.length - 1].phase : '') || '';
+  const ph = lastPhase.trim().toLowerCase();
+
+  const setBadge = (txt, bg, col) => {
+    badge.textContent = txt;
+    badge.style.backgroundColor = bg;
+    badge.style.color = col;
+  };
+
+  if (ph.startsWith('accumul')) {
+  setBadge(' Fase Accumulo', 'rgba(59, 130, 246, 0.2)', 'var(--blue)');
+  } else if (ph.startsWith('intensific') || ph.startsWith('realizzaz') || ph.startsWith('picco')) {
+  setBadge(' Peaking', 'oklch(0.36 0.09 52)', 'var(--teal)');
+  } else if (ph.startsWith('scaric') || ph.startsWith('deload') || ph.startsWith('taper')) {
+  setBadge(' Scarico / Tapering', 'oklch(0.26 0.06 88)', 'var(--amber)');
+  } else {
+  // Fallback: euristica storica dai delta Volume/Intensità (fase non registrata)
   const lastVol = weeklyVolNorm[weeklyVolNorm.length - 1];
   const prevVol = weeklyVolNorm[weeklyVolNorm.length - 2];
   // Ultimi due e1RM NON-null: le settimane senza l'alzata scelta sono buchi, non zeri.
@@ -936,17 +1029,12 @@ export function renderAnalytics() {
   const prevInt = intVals[intVals.length - 2] || 0;
 
   if (lastVol < prevVol && lastInt >= prevInt && lastInt > 0) {
-  badge.textContent = ' Peaking Ottimale';
-  badge.style.backgroundColor = 'oklch(0.36 0.09 52)';
-  badge.style.color = 'var(--teal)';
+  setBadge(' Peaking Ottimale', 'oklch(0.36 0.09 52)', 'var(--teal)');
   } else if (lastVol > prevVol) {
-  badge.textContent = ' Fase Accumulo';
-  badge.style.backgroundColor = 'rgba(59, 130, 246, 0.2)';
-  badge.style.color = 'var(--blue)';
+  setBadge(' Fase Accumulo', 'rgba(59, 130, 246, 0.2)', 'var(--blue)');
   } else {
-  badge.textContent = ' Transizione / Mantenimento';
-  badge.style.backgroundColor = 'oklch(0.26 0.06 88)';
-  badge.style.color = 'var(--amber)';
+  setBadge(' Transizione / Mantenimento', 'oklch(0.26 0.06 88)', 'var(--amber)');
+  }
   }
   }
 
@@ -954,7 +1042,7 @@ export function renderAnalytics() {
   window.peakingChartInstance = new Chart(ctxPeaking, {
   type: 'line',
   data: {
-  labels: peakWeeks.map(w => `W${w}`),
+  labels: peakWeeks.map(w => weekLabel(w)),
   datasets: [
   {
   type: 'line',
