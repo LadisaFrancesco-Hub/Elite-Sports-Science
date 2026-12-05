@@ -83,6 +83,43 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Analytics coach — "Fiducia: i numeri devono essere veri" (v7.55, 2026-12-05)** — DEPLOYATO
+(commit `acb60b2`; auto-deploy NON scattato → fallback `create_deployment` `dpl_AiUVz…` production;
+live `coach-os-lime.vercel.app/sw.js` = `v7.55` + `weekKeyOf` presente in `analytics.js` live, via curl).
+**Round 2 della direzione correttezza/UX analytics** scelta dal coach (dopo il round 1 e1RM per-alzata
+v7.53): fatto scegliere la sotto-direzione via AskUserQuestion → **"Fiducia"** (fix di correttezza, nessun
+dato nuovo mostrato). 4 fix, **tutte le cause verificate sui dati reali Supabase**, non indovinate:
+**(1) Asse settimanale per CALENDARIO reale (root cause).** Tutte le aggregazioni usavano `s.week` = il
+numero di **microciclo riusato a ogni blocco**: verificato che Andrea Leali ha **65 sedute su ~26 settimane
+reali ma solo 10 valori `week`**, col `week=1` che contiene sedute da **giugno a ottobre**. È questa la
+radice dell'allarme **Monotonia implausibile** (prova numerica sui suoi dati: vecchio raggruppamento →
+`week=2`=**6.14**, `week=4`=**5.89**; nuovo per settimana di calendario → ultima settimana reale =
+**0.85** corretta). Nuovi helper `weekKeyOf`/`weekLabel`/`weekSpanDays` (lunedì → chiave "YYYY-MM-DD",
+sort = cronologico); reinstradati `weeks`/`validWeeks`, spark bars, Foster (`lastWeek`), Peaking,
+`renderE1rmChart`. **NON toccato** il percorso di scrittura di `s.week` (resta contatore editor schede).
+**(2) ACWR split per SEGNALE reale** invece che per la stringa `session_type` inquinata (verificato: 32
+sedute di bilanciere hanno un **nome di fase** come type → finivano nel track "Campo" sbagliato):
+Tonnellaggio = `vol>0`, Campo = `vol<=0 && sRPE>0`. Nuovo livello `'na'` → "Non applicabile" (niente più
+falso "Dati insufficienti" perenne per gli atleti di sola palestra). **(3) Badge Peaking dalla fase
+programmata reale** (`s.phase`, popolata: Accumulo/Intensificazione/Scarico/Realizzazione) con mappatura
+Accumulo→Accumulo, Intensificazione/Realizzazione/Picco→Peaking, Scarico/Deload→Tapering; fallback
+all'euristica vol/e1RM solo se `phase` vuota. **(4) Radar onesto**: il titolo "Stato Attuale vs Picco
+Storico" disegnava **un solo poligono** → aggiunto 2° poligono di riferimento (100 sugli assi
+normalizzati-vs-picco, tratteggiato) + **HRV senza cap a 100** (supercompensazione ora visibile, scala
+`suggestedMax` elastica). **Verifica in Chromium reale** (vero `renderAnalytics` su fixture con week
+riusati + session_type misto venue/fase + phase popolata, Chart stubbato per catturare le config): **0
+errori console**, spark+Peaking label = date (02/11…30/11, non W1), ACWR Gym popolato anche con type-fase +
+Campo='na', badge='Peaking' da `phase`, radar 2 dataset + HRV score 168 (>100). Prova numerica Foster su
+dati reali di Andrea (vecchio vs nuovo). Gate **`/code-review high`**: **0 finding** (cross-file ACWR `'na'`/
+`null` già gestito da tutti i consumer in app.js — `value ?? '—'`, filtro `value!==null` prima di
+`toFixed`; il check `=== 14` del Peaking è esatto perché le chiavi date-only si parsano in UTC, provato a
+cavallo del DST; nessuna stringa utente nuova verso `innerHTML`). Solo compute/presentazione client-side,
+nessuna migrazione, nessuna scrittura cloud → **e2e RLS non necessario**. Bump asset-version 7.54→7.55
+(sw.js + index.html). **Prossimo round possibile** stessa direzione: **insight affidabili** (soglie
+anti-falso-allarme su Monotonia/ACWR ora che l'asse è onesto) oppure **Peaking chart** (etichette e
+leggenda del 2° poligono radar), oppure far riscegliere direzione al coach (completezza/sintesi, già
+discusse: aderenza, infortuni in-context, trend wellness per-componente).
+
 **e1RM — tetto reps 6→10 + backfill storico (v7.54, 2026-12-04)** — DEPLOYATO (commit `a8e80d2`).
 Follow-up immediato di v7.53: il coach ha segnalato che **non vedeva il selettore** su Andrea Leali.
 **Root cause verificata su Supabase** (non indovinata): Andrea ha 64 sessioni, **0 con e1RM**
@@ -505,7 +542,7 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = correttezza/UX analytics (round 1 FATTO)
+### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = correttezza/UX analytics (round 1+2 FATTI)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
 > tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Refactor/dedup**: round 1 (v7.51
 > `reconcilePending`) + round 2 (v7.52 `sendChatMessage`) FATTI; round 3 (dedup upsert sessioni via
