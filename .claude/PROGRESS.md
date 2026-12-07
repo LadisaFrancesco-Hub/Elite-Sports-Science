@@ -84,8 +84,9 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
 **Focus Mode d'elite — Round 2: rifinitura UX "chiara/comoda/ordinata" (v7.57, 2026-12-07)** — DEPLOYATO
-(commit `__R2SHA__`; il coach l'ha prima provato in locale; auto-deploy → fallback `create_deployment`
-`__R2DPL__` production; live `sw.js` = `v7.57` via curl). Il coach ha mandato uno **screenshot reale su
+(commit `fc1ca9e`; il coach l'ha prima provato in locale; auto-deploy NON scattato → fallback
+`create_deployment` `dpl_HzF3dUmcKM7p…` production; live `sw.js` = `v7.57` + firme `span>Ultima<` /
+`ax-wk-chart--empty` / "tocca per confermare la serie" in `workout.js?v=7.57` + regola CSS empty, via curl). Il coach ha mandato uno **screenshot reale su
 telefono** della Focus Mode (bench press, 2×2•75kg) chiedendo un controllo di chiarezza/comodità/ordine.
 Valutazione (critica mia + Explore per ancorare i fix al codice): impianto giusto (caselle kg/reps grandi
 come eroe, ✓ chiaro), ma 3 difetti che l'atleta nota subito. Scelte del coach via AskUserQuestion: **pulizia
