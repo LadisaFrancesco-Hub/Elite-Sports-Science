@@ -360,7 +360,7 @@ function _weeklyLoadChart(ex, currentWeek, isVBT, isIso) {
 
     // Nessuno storico ancora → empty-state (si popola dopo le prime sessioni)
     if (!pts.length) {
-        return `<div class="ax-wk-chart">${head}
+        return `<div class="ax-wk-chart ax-wk-chart--empty">${head}
           <div class="ax-wk-empty">I tuoi carichi appariranno qui dopo le prime sessioni.</div></div>`;
     }
 
@@ -1017,7 +1017,7 @@ for (let l = 0; l < actualSet; l++) {
             let hintHtml = '';
             if (showHint && !hintShown) {
                 hintShown = true;
-                hintHtml = `<div id="hint-lp-first" style="margin-top:10px; font-size:10.5px; color:var(--muted); text-align:left; font-weight:600;"><span style="color:var(--accent)">✎</span> tieni premuto per registrare rep/kg reali</div>`;
+                hintHtml = `<div id="hint-lp-first" style="margin-top:10px; font-size:10.5px; color:var(--muted); text-align:center; font-weight:600;"><span style="color:var(--accent)">✓</span> tocca per confermare la serie <span style="color:var(--dim2)">·</span> tieni premuto una riga per modificare (RPE, note)</div>`;
             }
 
             // ── Righe per-serie inline (Focus Mode): Previous + Target + input + ✓ ──
@@ -1030,7 +1030,7 @@ for (let l = 0; l < actualSet; l++) {
                 const ltTop  = (!isIso) ? _lastTimeFor(ex.name, _athId)  : null;
                 // Intestazione colonne (solo esercizi a carico: orienta su kg/reps)
                 if (!isIso) {
-                    setRows += `<div class="ax-sr-head"><span></span><span>Precedente</span>`
+                    setRows += `<div class="ax-sr-head"><span></span><span>Ultima</span>`
                         + `<span>${isVBT ? 'm/s' : 'kg'}</span><span>reps</span><span></span><span></span></div>`;
                 }
                 for (let l = 0; l < actualSet; l++) {

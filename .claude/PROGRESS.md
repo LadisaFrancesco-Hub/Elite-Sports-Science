@@ -83,6 +83,38 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Focus Mode d'elite — Round 2: rifinitura UX "chiara/comoda/ordinata" (v7.57, 2026-12-07)** — DEPLOYATO
+(commit `__R2SHA__`; il coach l'ha prima provato in locale; auto-deploy → fallback `create_deployment`
+`__R2DPL__` production; live `sw.js` = `v7.57` via curl). Il coach ha mandato uno **screenshot reale su
+telefono** della Focus Mode (bench press, 2×2•75kg) chiedendo un controllo di chiarezza/comodità/ordine.
+Valutazione (critica mia + Explore per ancorare i fix al codice): impianto giusto (caselle kg/reps grandi
+come eroe, ✓ chiaro), ma 3 difetti che l'atleta nota subito. Scelte del coach via AskUserQuestion: **pulizia
+piena** + **hint riscritto** (NO riordino DOM). 4 fix, **tutti scoped a `.focus-stage`, zero impatto
+anteprima/logica**: **(1)** intestazione colonne che collideva ("PRECEDENTEKG" — `.ax-sr-head span` senza
+`overflow`, colonna `minmax(0,1fr)` che su card stretta scendeva sotto la larghezza di "PRECEDENTE") →
+aggiunto `min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`, `letter-spacing
+.1em→.04em`, label **"Precedente"→"Ultima"** (più corta, linguaggio coerente), contrasto `--dim2→--muted`;
+**(2)** hint obsoleto *"tieni premuto per registrare rep/kg reali"* (falso col nuovo modello tap-to-complete)
+→ riscritto **"✓ tocca per confermare la serie · tieni premuto una riga per modificare (RPE, note)"**;
+**(3)** grafico "Carico fatto/settimana" che per atleti senza storico era un **riquadro vuoto** che allungava
+la card → classe marcatore `.ax-wk-chart--empty` + `.focus-stage .ax-wk-chart--empty{display:none}` (appare
+solo con storico); **(4)** "Prossimo carico" che competeva visivamente → defilato in Focus (flex-start,
+`--muted`, hairline di separazione, opacity .58). **Verifica Chromium reale** a **360px e 390px** (harness
+Round 1 esteso con un esercizio senza storico): `getBoundingClientRect` degli span header → **nessuna
+sovrapposizione** (Ultima.right=106 < kg.left=112 < kg.right=174 < reps.left=180 a 360px), header legge
+"ULTIMA · KG · REPS", hint nuovo testo, 2 grafici empty → `display:none` in focus + 1 con dati → visibile,
+nextload flex-start+opacity .58; 0 errori console di prodotto; screenshot a 390px = card nettamente più corta
+e ordinata vs lo screenshot del coach. **Gate**: diff cosmetico (CSS + 3 stringhe statiche, nessuna logica
+né dato utente verso innerHTML) → self-review del diff proporzionato + verifica browser a 2 larghezze
+(sostituisce lo spawn di agenti per un cambio di questa taglia). `node --check` OK. Nessun tocco a
+Supabase/RLS. Bump 7.56→7.57 (sw.js+index.html). **Nota sessione**: fatto anche un **reset password atleta
+TOTTI** (`totti@gmail.com`, user_id `b4209344…`) su richiesta del coach via SQL su `auth.users`
+(`encrypted_password = extensions.crypt(pwd, gen_salt('bf'))`, verificato `password_ok=true`) — chiarito che
+il login atleta è: codice solo al **primo accesso** → poi **email+password** scelti dall'atleta (non c'è un
+bottone in-app per resettare la password atleta → possibile feature futura). **Round successivi Focus Mode**
+mappati: Screen Wake Lock + notifica fine recupero in background · readiness live · riepilogo finale "wow" ·
+interval-timer per Circuit/EMOM/AMRAP.
+
 **Focus Mode d'elite — Round 1: righe per-serie inline "Previous + tap" (v7.56, 2026-12-07)** — DEPLOYATO
 (commit `606fe02`; il coach l'ha prima provato in locale `python3 -m http.server`; auto-deploy GitHub NON
 scattato → fallback `create_deployment` `dpl_5mtSZwYyBnaP…` production; live `coach-os-lime.vercel.app/sw.js`

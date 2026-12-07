@@ -2737,8 +2737,9 @@ body.focus-lock .bottom-bar { display: none !important; }
   gap: 6px; padding: 0 9px 2px; align-items: center;
 }
 .ax-sr-head span {
-  font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--dim2); text-align: center; font-family: var(--fmono);
+  font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--muted); text-align: center; font-family: var(--fmono);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .ax-sr-head span:nth-child(2) { text-align: left; }
 
@@ -2813,6 +2814,14 @@ body.focus-lock .bottom-bar { display: none !important; }
 .ax-nextload { display: none; align-items: center; gap: 8px; margin-top: 16px; opacity: .72; }
 .focus-stage .ax-nextload { display: flex; }
 .ax-nextload .ax-next-in { max-width: 132px; }
+/* Focus: "Prossimo carico" defilato — azione secondaria post-serie, non compete coi set */
+.focus-stage .ax-nextload {
+  justify-content: flex-start; margin-top: 20px; padding-top: 12px;
+  border-top: 1px solid var(--line); opacity: .58;
+}
+.focus-stage .ax-nextload .ax-next-l { font-size: 11px; color: var(--muted); }
+/* Focus: nascondi il placeholder vuoto del grafico carico/settimana (atleti senza storico) */
+.focus-stage .ax-wk-chart--empty { display: none; }
 
 /* ── Anteprima (default) vs Focus Mode ──────────────────────────────
    La schermata Sessione pre-allenamento è SOLA ANTEPRIMA: niente azioni.
