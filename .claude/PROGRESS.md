@@ -83,8 +83,11 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
-**Focus Mode d'elite — Round 1: righe per-serie inline "Previous + tap" (2026-12-07)** — PRONTO, **attende
-ok coach per deploy** (non ancora bumpata asset-version né committato). Nuova direzione scelta dal coach:
+**Focus Mode d'elite — Round 1: righe per-serie inline "Previous + tap" (v7.56, 2026-12-07)** — DEPLOYATO
+(commit `606fe02`; il coach l'ha prima provato in locale `python3 -m http.server`; auto-deploy GitHub NON
+scattato → fallback `create_deployment` `dpl_5mtSZwYyBnaP…` production; live `coach-os-lime.vercel.app/sw.js`
+= `v7.56` + firme `commitSet`/`_completeSetRow`/`ax-set-rows` presenti in `workout.js?v=7.56` live, via curl).
+Nuova direzione scelta dal coach:
 rendere la **Focus Mode un punto di forza**. Sotto-direzione scelta via AskUserQuestion = **velocità di
 log**, col dolore reale dichiarato = **"manca contesto/guida durante"** → fuse in un'unica superficie.
 **Sostituiti i "pallini" (solo in Focus) con righe per-serie inline stile colonna "Previous" di Hevy**:
