@@ -83,6 +83,41 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Focus Mode d'elite — Round 1: righe per-serie inline "Previous + tap" (2026-12-07)** — PRONTO, **attende
+ok coach per deploy** (non ancora bumpata asset-version né committato). Nuova direzione scelta dal coach:
+rendere la **Focus Mode un punto di forza**. Sotto-direzione scelta via AskUserQuestion = **velocità di
+log**, col dolore reale dichiarato = **"manca contesto/guida durante"** → fuse in un'unica superficie.
+**Sostituiti i "pallini" (solo in Focus) con righe per-serie inline stile colonna "Previous" di Hevy**:
+ogni serie = `# · Previous (quella serie la volta scorsa, da setsPerExercise + età) · input kg · input reps
+· Δ (↑/↓/= vs volta scorsa) · ✓`. Un tap su ✓ completa il set su valori **precompilati** (target/
+autoregolazione) → meno attrito **e** più contesto. **Principio: non reinventare** — estratto nucleo comune
+**`commitSet(exI,setL,{kg,reps,rpe,autoRest})`** da `saveRealLog` (che ora è un sottile wrapper del modale);
+anche `saveTimerSet` (iso) e la nuova `_completeSetRow` convergono lì → un solo percorso di salvataggio (PR
+via `_checkSetPR`, autoregolazione RPE, rest auto, `updateLiveTotals`). **I pallini `.dot#ld-i-l` restano nel
+DOM** come fonte di verità dello stato "done" (zero modifiche a `updateLiveTotals`/`_focusCardDone`/resume):
+lo switch pallini↔righe è **puro CSS scoped a `.focus-stage`**. Nuove `_buildSetRows` inline in `loadLive`
+(header KG/REPS, Previous per-serie con fallback al top set, precompilazione target, varianti iso=tasto Timer
+/ VBT=input testo / superset=accento viola), `_updateSetRowDelta` (delta live `oninput`, soppresso per VBT),
+`attachSetRowEvents` (long-press → modale editor avanzato, **event delegation su `#lv-exs`** per non
+accumulare listener). Colonna "Target" **tolta** (ridondante con l'header card) → layout a 6 colonne, leggibile
+a 390px; rimosso lo spinner nativo che clippava i numeri. **Verifica Chromium reale** (vero `loadLive` su
+fixture: 3 normali + 1 iso + superset A/B, import ES module): 14 righe, Previous per-serie corretto (7×95kg · 2
+sett. fa), prefill kg=100/reps=6 da target, delta +10 verde, tap ✓ → `realLog` scritto + `ld-0-0.done` + PR
+badge (e1RM 130>118) + guard doppio-tap, iso=tasto Timer senza input, superset ok, **resume** confermato
+(stato che sanguina da `scheduleLiveProgressSave` → righe ripristinate done), anteprima invariata (pallini già
+nascosti by-design). 0 errori console di prodotto (solo `vibrate` bloccato su click programmatico + favicon).
+**Gate `/code-review high`** (2 reviewer paralleli): reviewer A **0 difetti**; reviewer B 3 candidati →
+**HIGH refutato** (tap ✓ su riga autoregolata vuota scrive {rep,0} ma `donePerExercise`/`setsPerExercise`
+sono guardati da `sKg>0` a `workout.js:1387`, volume identico al vecchio path, nessuna corruzione del
+"Previous"), **MEDIUM corretto** (auto-rest ora saltato per iso via flag `autoRest:false` → comportamento
+storico preservato), **LOW corretto** (delta VBT soppresso). Nessun tocco a Supabase/RLS/migrazioni → **e2e
+RLS non necessario** (solo compute/presentazione + `realLog` già durabile/validato). `node --check` OK.
+**Al deploy**: bump asset-version 7.55→7.56 (sw.js + index.html), commit (trailer co-author), push, fallback
+`create_deployment` + verifica `curl …/sw.js`. **Round successivi mappati** (stessa direzione): affidabilità
+sul campo (Screen Wake Lock + notifica fine recupero in background), readiness live che modula i suggerimenti,
+riepilogo finale "wow" (PR centrati/volume vs ultima/record), interval-timer dedicato per Circuit/EMOM/AMRAP.
+Piano: `~/.claude/plans/dobbiamo-assplutamente-migliorare-la-goofy-dawn.md`.
+
 **Analytics coach — "Fiducia: i numeri devono essere veri" (v7.55, 2026-12-05)** — DEPLOYATO
 (commit `acb60b2`; auto-deploy NON scattato → fallback `create_deployment` `dpl_AiUVz…` production;
 live `coach-os-lime.vercel.app/sw.js` = `v7.55` + `weekKeyOf` presente in `analytics.js` live, via curl).

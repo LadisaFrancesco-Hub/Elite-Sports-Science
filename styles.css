@@ -2723,6 +2723,90 @@ body.focus-lock .bottom-bar { display: none !important; }
 .ax-wk-svg { width: 100%; height: auto; display: block; }
 .ax-wk-empty { font-size: 11.5px; color: var(--muted); line-height: 1.5; padding: 4px 2px 2px; }
 
+/* ─── Righe per-serie INLINE — visibili SOLO in Focus Mode ─────────────────
+   Sostituiscono i pallini: ogni serie mostra Previous + Target + input + ✓.
+   Switch via CSS (i .dot restano nel DOM come fonte di verità dello stato). */
+.ax-set-rows { display: none; flex-direction: column; gap: 4px; width: 100%; margin-top: 12px; }
+.focus-stage .ax-set-rows { display: flex; }
+.focus-stage .ax-dots     { display: none; }   /* in Focus: pallini → righe */
+
+/* Intestazione colonne (una per esercizio): orienta l'atleta su kg/reps */
+.ax-sr-head {
+  display: grid;
+  grid-template-columns: 18px minmax(0,1fr) 62px 52px 30px 44px;
+  gap: 6px; padding: 0 9px 2px; align-items: center;
+}
+.ax-sr-head span {
+  font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--dim2); text-align: center; font-family: var(--fmono);
+}
+.ax-sr-head span:nth-child(2) { text-align: left; }
+
+.ax-sr {
+  display: grid;
+  /* # | Previous | kg | reps | Δ | ✓  (il target è già nell'header card) */
+  grid-template-columns: 18px minmax(0,1fr) 62px 52px 30px 44px;
+  align-items: center; gap: 6px;
+  padding: 7px 9px; border-radius: 10px; min-height: 48px;
+  background: var(--e2); border: 1px solid var(--line);
+  text-align: left; transition: background .15s, border-color .15s, opacity .15s;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ax-sr.done { background: var(--e1); border-color: var(--border); opacity: .62; }
+.ax-sr-num {
+  font-family: var(--fmono); font-size: 11px; font-weight: 700; color: var(--muted);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.ax-sr-prev {
+  font-size: 11px; color: var(--muted); line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ax-sr-prev-age { display: block; font-size: 9px; color: var(--dim2); }
+.ax-sr-kg, .ax-sr-reps {
+  width: 100%; min-width: 0; padding: 7px 2px; border-radius: 7px; text-align: center;
+  background: var(--s1); border: 1px solid var(--border); color: var(--text);
+  font-size: 15px; font-weight: 800; font-family: var(--fmono);
+  font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none;
+  -moz-appearance: textfield;
+}
+/* Rimuove lo spinner nativo che riserva spazio a destra e clippa il numero */
+.ax-sr-kg::-webkit-outer-spin-button, .ax-sr-kg::-webkit-inner-spin-button,
+.ax-sr-reps::-webkit-outer-spin-button, .ax-sr-reps::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ax-sr-kg:focus, .ax-sr-reps:focus { border-color: var(--accent); outline: none; }
+.ax-sr.done .ax-sr-kg, .ax-sr.done .ax-sr-reps { opacity: .5; pointer-events: none; }
+.ax-sr-delta {
+  font-size: 11px; font-weight: 800; font-family: var(--fmono);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.ax-sr-delta.up { color: var(--green); }
+.ax-sr-delta.dn { color: var(--coral); }
+.ax-sr-delta.eq { color: var(--muted); }
+.ax-sr-btn {
+  width: 44px; height: 44px; border-radius: 10px;
+  background: var(--s1); border: 1.5px solid var(--border); color: var(--muted);
+  font-size: 16px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .12s, border-color .12s, color .12s, transform .10s;
+  -webkit-tap-highlight-color: transparent;
+}
+.ax-sr-btn:active { transform: scale(.92); }
+.ax-sr.done .ax-sr-btn {
+  background: var(--grad-accent); border-color: transparent; color: var(--accent-ink);
+  box-shadow: 0 4px 10px -6px oklch(0.70 0.17 48 / .7); pointer-events: none;
+}
+/* Superset: accento viola invece dell'arancione (coerente con .ax-group) */
+.ax-group .ax-sr-kg:focus, .ax-group .ax-sr-reps:focus { border-color: var(--purple); }
+.ax-group .ax-sr-btn { border-color: var(--purple); }
+.ax-group .ax-sr.done .ax-sr-btn { background: var(--purple); border-color: transparent; color: #fff; }
+/* Isometrici: niente input, un solo tasto Timer che apre il countdown */
+.ax-sr.iso .ax-sr-iso-btn {
+  grid-column: 3 / 7; min-height: 38px; border-radius: 8px;
+  background: var(--s1); border: 1px solid var(--purple); color: var(--purple);
+  font-size: 12px; font-weight: 700; cursor: pointer; touch-action: manipulation;
+}
+
 /* In Focus Mode: nascondi il volume per-esercizio (poco utile durante la serie; resta in anteprima) */
 .focus-stage .ax-ex-vol { display: none; }
 /* "Prossimo carico": input nascosto in anteprima (azione post-serie), mostrato in Focus */

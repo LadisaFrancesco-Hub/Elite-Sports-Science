@@ -1020,6 +1020,75 @@ for (let l = 0; l < actualSet; l++) {
                 hintHtml = `<div id="hint-lp-first" style="margin-top:10px; font-size:10.5px; color:var(--muted); text-align:left; font-weight:600;"><span style="color:var(--accent)">✎</span> tieni premuto per registrare rep/kg reali</div>`;
             }
 
+            // ── Righe per-serie inline (Focus Mode): Previous + Target + input + ✓ ──
+            // Sostituiscono i pallini SOLO in Focus (switch via CSS). I pallini .dot
+            // restano nel DOM come fonte di verità dello stato "done": commitSet li marca.
+            let setRows = '';
+            {
+                const _athId = appState.selAthId;
+                const ltSets = (!isIso) ? _lastTimeSetsFor(ex.name, _athId) : null;
+                const ltTop  = (!isIso) ? _lastTimeFor(ex.name, _athId)  : null;
+                // Intestazione colonne (solo esercizi a carico: orienta su kg/reps)
+                if (!isIso) {
+                    setRows += `<div class="ax-sr-head"><span></span><span>Precedente</span>`
+                        + `<span>${isVBT ? 'm/s' : 'kg'}</span><span>reps</span><span></span><span></span></div>`;
+                }
+                for (let l = 0; l < actualSet; l++) {
+                    const rowKey = `${sessId}-w${currentWeek}-${i}-${l}`;
+                    const logged = (window.realLog && window.realLog[rowKey]) ? window.realLog[rowKey] : null;
+                    const done   = !!logged;
+
+                    // Target della serie (stessa logica dei pallini)
+                    let tRep;
+                    if (isRepRange)                              tRep = repCompact.meta;
+                    else if (repParts.length > 1 && repParts[l]) tRep = repParts[l].trim();
+                    else                                         tRep = (repCompact.meta !== '' && repCompact.meta != null) ? repCompact.meta : String(l + 1);
+
+                    // Previous: serie corrispondente della volta scorsa, fallback al top set
+                    let prevObj  = ltSets ? (ltSets.sets.find(x => x.s === l + 1) || null) : null;
+                    let prevDate = ltSets ? ltSets.date : null;
+                    if (!prevObj && ltTop) { prevObj = { reps: ltTop.reps, kg: ltTop.kg }; prevDate = ltTop.date; }
+                    const prevTxt = prevObj ? `${prevObj.reps}×${prevObj.kg}kg` : '—';
+                    const prevAge = (prevObj && prevDate) ? `<span class="ax-sr-prev-age">${_daysAgoLabel(prevDate)}</span>` : '';
+                    const prevKg  = prevObj ? prevObj.kg : '';
+
+                    const rowCls = `ax-sr${done ? ' done' : ''}${isIso ? ' iso' : ''}${isVBT ? ' vbt' : ''}`;
+                    // Nota: il target (set×rep • kg) è già prominente nell'header della card → niente colonna Target qui.
+
+                    let mid;
+                    if (isIso) {
+                        mid = `<button type="button" class="ax-sr-iso-btn" onclick="openRealLog(${i},${l})">▶ Timer</button>`;
+                    } else {
+                        const kgVal  = done ? logged.kg  : (actualKg > 0 ? actualKg : '');
+                        const repVal = done ? logged.rep : (parseInt(tRep) || '');
+                        const kgInput = isVBT
+                            ? `<input class="ax-sr-kg" type="text" inputmode="decimal" value="${done ? escHtml(String(logged.kg)) : ''}" placeholder="m/s" data-ex="${i}" data-set="${l}">`
+                            : `<input class="ax-sr-kg" type="number" step="0.5" inputmode="decimal" value="${kgVal}" placeholder="${actualKg > 0 ? actualKg : ''}" oninput="window._updateSetRowDelta(${i},${l},this.value)" data-ex="${i}" data-set="${l}">`;
+                        // Delta iniziale per righe già completate (resume)
+                        let dCls = '', dTxt = '';
+                        if (done && prevKg > 0 && !isVBT) {
+                            const diff = Math.round((logged.kg - prevKg) * 10) / 10;
+                            if (Math.abs(diff) < 0.1) { dCls = ' eq'; dTxt = '='; }
+                            else if (diff > 0)        { dCls = ' up'; dTxt = '+' + diff; }
+                            else                      { dCls = ' dn'; dTxt = String(diff); }
+                        }
+                        mid = kgInput
+                            + `<input class="ax-sr-reps" type="number" inputmode="numeric" value="${repVal}" placeholder="${parseInt(tRep) || ''}" data-ex="${i}" data-set="${l}">`
+                            + `<span class="ax-sr-delta${dCls}" id="ax-srd-${i}-${l}">${dTxt}</span>`;
+                    }
+
+                    // Isometrici: completamento dal timer nel modale → nessun ✓ (il tasto Timer copre lo spazio)
+                    const completeBtn = isIso ? ''
+                        : `<button type="button" class="ax-sr-btn" onclick="window._completeSetRow(this)" data-ex="${i}" data-set="${l}" aria-label="Completa serie ${l + 1}">✓</button>`;
+                    setRows += `<div class="${rowCls}" id="ax-sr-${i}-${l}" data-ex="${i}" data-set="${l}" data-prevkg="${prevKg}">`
+                        + `<span class="ax-sr-num">${l + 1}</span>`
+                        + `<span class="ax-sr-prev">${prevTxt}${prevAge}</span>`
+                        + mid
+                        + completeBtn
+                        + `</div>`;
+                }
+            }
+
             // ── Assemblaggio card esercizio ───────────────────
             const div = document.createElement('div');
             div.style.cssText = 'width:100%; position:relative;';
@@ -1059,8 +1128,9 @@ for (let l = 0; l < actualSet; l++) {
                     ? `<div class="ax-cue"><div class="ax-overline">◇ Cue del coach</div><div>${escHtml(ex.note)}</div></div>`
                     : ''}
 
-                <!-- 6. Pallini delle serie -->
+                <!-- 6. Pallini delle serie (anteprima) + righe per-serie inline (Focus) -->
                 <div class="ax-dots">${dots}</div>
+                <div class="ax-set-rows" id="ax-setrows-${i}">${setRows}</div>
                 ${hintHtml}
 
                 <!-- 7. Ramping -->
@@ -1136,6 +1206,11 @@ for (let l = 0; l < actualSet; l++) {
                 cachePallini.forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.classList.add('done');
+                    // Riflette lo stato "done" anche sulla riga inline corrispondente (ld-i-l → ax-sr-i-l)
+                    if (typeof id === 'string' && id.startsWith('ld-')) {
+                        const row = document.getElementById('ax-sr-' + id.slice(3));
+                        if (row) row.classList.add('done');
+                    }
                 });
                 setTimeout(() => updateLiveTotals(window.getEdExercises()), 100);
             }
@@ -1192,6 +1267,7 @@ for (let l = 0; l < actualSet; l++) {
     );
     try { window.renderE1rmChart(sessionName, defaultEx ? defaultEx.name : null); } catch (e) { console.warn('[loadLive] window.renderE1rmChart main:', e); }
     attachDotSwipe();
+    attachSetRowEvents();
 
     } catch (err) { console.error('Crash loadLive:', err); }
 }
@@ -1854,23 +1930,18 @@ export function saveTimerSet() {
     const exI  = document.getElementById('rl-ex-i').value;
     const setL = document.getElementById('rl-set-l').value;
 
-    const activeSessId = document.getElementById('lv-sess').value;
-    const w            = document.getElementById('lv-week').value || '1';
-    const logKey       = `${activeSessId}-w${w}-${exI}-${setL}`;
-
-    if (!window.realLog) window.realLog = {};
-    window.realLog[logKey] = { rep: window._isoTimerTarget, kg: 0 };
-
-    const dot = document.getElementById(`ld-${exI}-${setL}`);
-    if (dot) {
-        dot.classList.add('done', 'is-log');
-        dot.textContent       = '✓';
-    }
-
     if (window._isoTimerInterval) { clearInterval(window._isoTimerInterval); window._isoTimerInterval = null; }
     window._isoTimerRunning = false;
+
+    commitSet(exI, setL, { kg: 0, reps: window._isoTimerTarget, autoRest: false });
+    // Isometrico: nel pallino mostra "✓" invece dei secondi
+    const dot = document.getElementById(`ld-${exI}-${setL}`);
+    if (dot) dot.textContent = '✓';
+    // Riga inline isometrica: marca completata (niente input da leggere)
+    const row = document.getElementById(`ax-sr-${exI}-${setL}`);
+    if (row) row.classList.add('done');
+
     closeMo('mo-reallog');
-    updateLiveTotals(window.getEdExercises ? window.getEdExercises() : []);
     if (navigator.vibrate) navigator.vibrate([80, 40, 80, 40, 160]);
 }
 
@@ -1882,12 +1953,18 @@ export function saveTimerSet() {
 //    chiude il modale e ricalcola i totali live.
 //    Emette una tripla vibrazione di conferma.
 // ─────────────────────────────────────────────────────────────
-export function saveRealLog() {
-    const exI  = document.getElementById('rl-ex-i').value;
-    const setL = document.getElementById('rl-set-l').value;
-    const rep  = parseInt(document.getElementById('rl-rep').value)   || 0;
-    const kg   = parseFloat(document.getElementById('rl-kg').value)  || 0;
-
+// ─────────────────────────────────────────────────────────────
+// commitSet(exI, setL, { kg, reps, rpe })
+//   NUCLEO COMUNE di salvataggio di un set: condiviso dal modale
+//   (saveRealLog / saveTimerSet) e dalle righe per-serie inline
+//   (_completeSetRow). Prende valori GIÀ parsati (non legge dal DOM).
+//   Scrive window.realLog, marca il pallino .dot (fonte di verità
+//   dello stato "done" per updateLiveTotals/_focusCardDone/resume),
+//   calcola il PR, autoregola il carico del set successivo da RPE,
+//   avvia il timer REST e ricalcola i totali live.
+// ─────────────────────────────────────────────────────────────
+function commitSet(exI, setL, { kg, reps, rpe = null, autoRest = true }) {
+    const rep = reps;
     const activeSessId = document.getElementById('lv-sess').value;
     const w            = document.getElementById('lv-week').value || '1';
     const logKey       = `${activeSessId}-w${w}-${exI}-${setL}`;
@@ -1895,15 +1972,14 @@ export function saveRealLog() {
     if (!window.realLog) window.realLog = {};
     window.realLog[logKey] = { rep, kg };
 
-    // ── Aggiorna visivamente il pallino ──────────────────────
-    const dot = document.getElementById(`ld-${exI}-${setL}`);
-
     // Recupera esercizio per PR check
     const _sch  = DB.schedules[appState.selAthId];
     const _sess = _sch?.sessions?.find(s => s.id === activeSessId);
     const _ex   = _sess?.exercises[parseInt(exI)];
     const prE1rm = _checkSetPR(_ex, rep, kg, appState.selAthId);
 
+    // ── Aggiorna visivamente il pallino (resta la fonte di verità "done") ──
+    const dot = document.getElementById(`ld-${exI}-${setL}`);
     if (dot) {
         dot.classList.add('done');
         dot.classList.remove('is-log', 'is-pr');
@@ -1915,38 +1991,123 @@ export function saveRealLog() {
     if (prE1rm) {
         const badge = document.getElementById(`pr-badge-${exI}`);
         if (badge) { badge.style.display = 'inline-flex'; badge.textContent = `🏆 PR — ${prE1rm}kg`; }
-        toast(`🏆 PR! ${_ex.name} — ${prE1rm}kg e1RM`);
+        if (_ex) toast(`🏆 PR! ${_ex.name} — ${prE1rm}kg e1RM`);
         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 300]);
     }
 
     // ── RPE adattativo: calcola aggiustamento per il prossimo set ──
-    if (window._setRpe && kg > 0 && _ex) {
-        const actualRpe = window._setRpe;
+    if (rpe && kg > 0 && _ex) {
+        const actualRpe = rpe;
         const rir       = parseInt(_ex.rir);
         const targetRpe = (!isNaN(rir) && rir >= 0) ? Math.min(10, 10 - rir) : 8;
         const rawAdj    = kg * (1 + (targetRpe - actualRpe) * 0.03);
         const adjKg     = Math.max(0, Math.round(rawAdj * 2) / 2); // arrotonda a 0.5kg
         if (!window.rpeAdjustments) window.rpeAdjustments = {};
         window.rpeAdjustments[String(exI)] = { kg: adjKg, fromKg: kg, rpe: actualRpe, targetRpe };
+        // Propaga l'autoregolazione alla riga inline del set successivo (se non ancora completata)
+        const nextRow = document.getElementById(`ax-sr-${exI}-${parseInt(setL) + 1}`);
+        if (nextRow && !nextRow.classList.contains('done')) {
+            const nkg = nextRow.querySelector('.ax-sr-kg');
+            if (nkg) { nkg.value = adjKg; window._updateSetRowDelta(exI, parseInt(setL) + 1, adjKg); }
+        }
         if (adjKg !== kg) {
             const dir = adjKg > kg ? `+${(adjKg - kg).toFixed(1)}kg` : `${(adjKg - kg).toFixed(1)}kg`;
             toast(`🤖 Set successivo: ${adjKg}kg (${dir})`);
         }
-        window._setRpe = null;
     }
 
-    // Auto-start timer REST dopo salvataggio log reale
-    _autoStartRestTimer(parseInt(exI));
+    // Auto-start timer REST dopo salvataggio (saltato per gli isometrici → comportamento storico)
+    if (autoRest) _autoStartRestTimer(parseInt(exI));
 
     // Al primo salvataggio reale: rimuove l'hint e lo sopprime per sempre
     localStorage.setItem('coachOS_hint_seen', '1');
     document.getElementById('hint-lp-first')?.remove();
 
-    closeMo('mo-reallog');
-    updateLiveTotals(window.getEdExercises());
+    updateLiveTotals(window.getEdExercises ? window.getEdExercises() : []);
 
     // Tripla vibrazione di conferma (pattern premium)
     if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+}
+
+// ─────────────────────────────────────────────────────────────
+// 7. saveRealLog()
+//    Wrapper del modale "modifica avanzata": legge Rep/Kg/RPE dal
+//    modale #mo-reallog e delega a commitSet, poi chiude il modale.
+// ─────────────────────────────────────────────────────────────
+export function saveRealLog() {
+    const exI  = document.getElementById('rl-ex-i').value;
+    const setL = document.getElementById('rl-set-l').value;
+    const rep  = parseInt(document.getElementById('rl-rep').value)   || 0;
+    const kg   = parseFloat(document.getElementById('rl-kg').value)  || 0;
+    commitSet(exI, setL, { kg, reps: rep, rpe: window._setRpe });
+    window._setRpe = null;
+    closeMo('mo-reallog');
+}
+
+// ─────────────────────────────────────────────────────────────
+// _completeSetRow(btn) / _updateSetRowDelta(exIdx, setIdx, kg)
+//    Righe per-serie INLINE (Focus Mode). Il tap su ✓ completa il
+//    set con i valori già nei campi (o nei placeholder = target),
+//    delegando allo stesso commitSet del modale. Il long-press sulla
+//    riga apre il modale come editor avanzato (vedi attachSetRowEvents).
+// ─────────────────────────────────────────────────────────────
+window._completeSetRow = function(btn) {
+    const exIdx  = btn.dataset.ex;
+    const setIdx = btn.dataset.set;
+    const row    = document.getElementById(`ax-sr-${exIdx}-${setIdx}`);
+    if (!row || row.classList.contains('done')) return; // guard anti doppio-tap
+
+    const kgEl  = row.querySelector('.ax-sr-kg');
+    const repEl = row.querySelector('.ax-sr-reps');
+    const kg    = parseFloat(kgEl  ? (kgEl.value  || kgEl.placeholder)  : 0) || 0;
+    const reps  = parseInt(repEl ? (repEl.value || repEl.placeholder) : 0) || 0;
+    const rpe   = row._selectedRpe || null;
+
+    row.classList.add('done'); // marca PRIMA di commit (guard sincrono)
+    commitSet(exIdx, setIdx, { kg, reps, rpe });
+    window._updateSetRowDelta(exIdx, setIdx, kg);
+};
+
+window._updateSetRowDelta = function(exIdx, setIdx, kg) {
+    const row = document.getElementById(`ax-sr-${exIdx}-${setIdx}`);
+    const el  = document.getElementById(`ax-srd-${exIdx}-${setIdx}`);
+    if (!row || !el) return;
+    // VBT (m/s): il delta sarebbe una differenza di velocità senza unità → fuorviante, non mostrarlo
+    if (row.classList.contains('vbt')) { el.className = 'ax-sr-delta'; el.textContent = ''; return; }
+    const prevKg = parseFloat(row.dataset.prevkg);
+    const k      = parseFloat(kg);
+    if (!(prevKg > 0) || isNaN(k)) { el.className = 'ax-sr-delta'; el.textContent = ''; return; }
+    const diff = Math.round((k - prevKg) * 10) / 10;
+    if (Math.abs(diff) < 0.1) { el.className = 'ax-sr-delta eq'; el.textContent = '='; }
+    else if (diff > 0)        { el.className = 'ax-sr-delta up'; el.textContent = '+' + diff; }
+    else                      { el.className = 'ax-sr-delta dn'; el.textContent = String(diff); }
+};
+
+// Long-press sulle righe inline → editor avanzato (modale). Event delegation
+// su #lv-exs (un solo listener, sopravvive ai re-render di loadLive).
+let _setRowDelegated = false;
+function attachSetRowEvents() {
+    const stage = document.getElementById('lv-exs');
+    if (!stage || _setRowDelegated) return;
+    _setRowDelegated = true;
+    let pressTimer, sx = 0, sy = 0, armedRow = null;
+    stage.addEventListener('pointerdown', e => {
+        const row = e.target.closest('.ax-sr');
+        if (!row) return;
+        if (e.target.closest('input, button')) return; // edit/complete gestiti dai controlli
+        sx = e.clientX; sy = e.clientY; armedRow = row;
+        pressTimer = setTimeout(() => {
+            if (armedRow) { openRealLog(armedRow.dataset.ex, armedRow.dataset.set); armedRow = null; }
+        }, 400);
+    });
+    stage.addEventListener('pointermove', e => {
+        if (armedRow && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) {
+            clearTimeout(pressTimer); armedRow = null;
+        }
+    });
+    const cancel = () => { clearTimeout(pressTimer); armedRow = null; };
+    stage.addEventListener('pointerup', cancel);
+    stage.addEventListener('pointercancel', cancel);
 }
 
 
