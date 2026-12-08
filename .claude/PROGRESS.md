@@ -84,8 +84,8 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
 **Focus Mode d'elite — Round 3: Screen Wake Lock, schermo sempre acceso (v7.58, 2026-12-08)** — DEPLOYATO
-(commit `__R3SHA__`; auto-deploy → fallback `create_deployment` `__R3DPL__` production; live `sw.js`=`v7.58`
-+ `requestWakeLock` presente in `workout.js?v=7.58`, via curl). Direzione scelta dal coach dopo i round
+(commit `c959092`; auto-deploy NON scattato → fallback `create_deployment` `dpl_AhYQiqwFEPZS…` production;
+live `sw.js`=`v7.58` + `requestWakeLock`/`navigator.wakeLock` presenti in `workout.js?v=7.58`, via curl). Direzione scelta dal coach dopo i round
 righe-set: **affidabilità sul campo**. Il buco più fastidioso: lo schermo si spegne a metà serie/durante il
 recupero. Scelte del coach (AskUserQuestion): **solo Wake Lock** (niente notifica di sistema fine-recupero —
 rimandata) + schermo acceso per **tutto l'allenamento** (START→Fine, non solo durante il recupero). Explore ha
