@@ -83,6 +83,34 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Bugfix — peso atleta durevole dal check-in Wellness (v7.59, 2026-12-08)** — DEPLOYATO
+(commit `2e27ef9`; auto-deploy NON scattato → fallback `create_deployment`
+`dpl_4MDTzyQULtA8g9U1KU3aB9bQ2A7n` production; live `sw.js`=`v7.59` + 4 occorrenze
+`persistAnthropoFromWellness` in `wellness.js?v=7.59`, via curl). **Segnalazione coach**:
+Andrea Leali non riusciva ad aggiornare il peso in Wellness — fermo a **74.5kg**, "non
+succede niente". **Root cause verificata su codice + dati reali Supabase** (non indovinata):
+`anthropo_history` di Andrea = **una sola voce** del 2026-07-22 (74.5), mai aggiornata in ~64
+sedute. Il campo `w-weight` (`oninput=upW`) finiva solo in `DB.wellness.weight` **volatile**;
+`saveWellnessCloud` **non** spediva `weight`/`bf`; l'**unica** scrittura su `anthropoHistory`
+era nel vecchio `submitFB` (app.js:5830), **mai** nel percorso Focus Mode (`_saveAndSend`,
+workout.js) → per gli atleti in Focus il peso non arrivava **mai** al dato durevole letto dal
+coach (`atleti.weight`=71.5 è un campo separato, impostato alla creazione; il grafico
+composizione legge `anthropoHistory`). **Fix** (additivo, `wellness.js`): nuovo
+`persistAnthropoFromWellness()` chiamato da `confermaWellnessLive()` ("Conferma stato & inizia")
+→ legge `w-weight`/`w-bf`, dedup per data su `anthropoHistory` (come `saveBodyComp` coach,
+app.js:5618), aggiorna `ath.weight`/`ath.bf`, `saveDB` + upsert `atleti.anthropo_history`+
+`weight`+`bf` sul cloud (RLS `athlete_update_own`, **stesso write già usato da submitFB** →
+RLS già validata). No-op se peso vuoto/≤0. **Verifica Chromium reale** (harness: import
+`wellness.js`, Supabase stubbato per catturare table+payload, atleta con 1 sola voce storica):
+nuova voce oggi 78kg/14.2% (history 1→2), `ath.weight` aggiornato, update su `atleti` con
+`.eq('id',…)` corretto, **dedup stesso-giorno** (2° giro 79 → resta 2 voci, aggiorna in loco),
+no-op su peso vuoto; 0 errori console di prodotto (solo favicon 404). **Gate review** (diff +52
+righe, 7 angoli): 1 rilievo basso/medio **non bloccante** (merge distruttivo se il coach ha
+salvato una body-comp oggi con skinfolds/note → sovrascritta; BF vuoto→0 come il vecchio
+submitFB, non regressione) → coach ha scelto **deploy così com'è** (rifinitura non-distruttiva
+rimandata). Dato di Andrea **non toccato** (lo aggiorna lui). `node --check` OK. Bump 7.58→7.59
+(sw.js+index.html `var V`).
+
 **Focus Mode d'elite — Round 3: Screen Wake Lock, schermo sempre acceso (v7.58, 2026-12-08)** — DEPLOYATO
 (commit `c959092`; auto-deploy NON scattato → fallback `create_deployment` `dpl_AhYQiqwFEPZS…` production;
 live `sw.js`=`v7.58` + `requestWakeLock`/`navigator.wakeLock` presenti in `workout.js?v=7.58`, via curl). Direzione scelta dal coach dopo i round
