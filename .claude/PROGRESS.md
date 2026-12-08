@@ -83,6 +83,34 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Focus Mode d'elite — Round 3: Screen Wake Lock, schermo sempre acceso (v7.58, 2026-12-08)** — DEPLOYATO
+(commit `__R3SHA__`; auto-deploy → fallback `create_deployment` `__R3DPL__` production; live `sw.js`=`v7.58`
++ `requestWakeLock` presente in `workout.js?v=7.58`, via curl). Direzione scelta dal coach dopo i round
+righe-set: **affidabilità sul campo**. Il buco più fastidioso: lo schermo si spegne a metà serie/durante il
+recupero. Scelte del coach (AskUserQuestion): **solo Wake Lock** (niente notifica di sistema fine-recupero —
+rimandata) + schermo acceso per **tutto l'allenamento** (START→Fine, non solo durante il recupero). Explore ha
+confermato **zero uso di Wake Lock** nel codebase. **Nota chiave**: col Wake Lock l'app resta in foreground →
+il timer recupero (che usa `endTime=Date.now()+sec*1000` assoluto) gira preciso e **suono+vibrazione partono
+già oggi** (`playTimerEndSound`) → bastava il Wake Lock, nessun tocco a timer/audio. **Fix** (additivo,
+feature-detected, `workout.js`): helper `requestWakeLock()`/`releaseWakeLock()` (guard `'wakeLock' in
+navigator` → no-op su iOS <16.4; `release` event azzera `_wakeLock`; catch su NotAllowedError → nessun crash;
+`releaseWakeLock` azzera `_wakeLock` **sincrono** prima dell'`await` così la ri-acquisizione non vede un
+sentinel stale) + listener `visibilitychange` modulo-level che **ri-acquisisce** al ritorno in foreground
+SOLO se `body.focus-lock` (il sentinel si auto-rilascia quando la tab va in background). Agganci: `requestWakeLock()`
+in `startFocus` (dopo `unlockAudio`, è user-gesture → request valida), `releaseWakeLock()` in `exitFocus` (che
+`endWorkout`/`focusBack`/chiusura chiamano già → un solo punto di rilascio). **Verifica Chromium reale** (harness
+Focus con **spy** su `navigator.wakeLock.request`): startFocus → request ×1 + focus-lock; background (sentinel
+`release`) → invariato; foreground in Focus → **re-acquire ×2**; exitFocus → **release ×1** + focus-lock off;
+foreground SENZA focus → nessun re-acquire; request che **rifiuta** → nessun throw; 0 errori console di prodotto.
+**Gate**: diff 31 righe (async + 1 listener) → self-review mirato (race doppia-acquisizione non raggiungibile
+coi 2 chiamanti reali; release fire-and-forget corretto; nessun comportamento rimosso) + verifica browser dell'
+intero ciclo. `node --check` OK. **Onestà coi limiti**: l'headless prova il *wiring*, non il comportamento
+hardware → il coach lo prova sul telefono via **HTTPS live** (il Wake Lock richiede secure-context: il server
+locale http da telefono NON l'avrebbe attivato — falso negativo). Nessun tocco Supabase/RLS. Bump 7.57→7.58.
+**Nota sessione precedente**: reset password atleta TOTTI (`totti@gmail.com`) via SQL su richiesta coach.
+**Round successivi Focus Mode**: notifica "Recupero finito" (riusa SW+permesso login) · riepilogo finale "wow"
+· readiness live · interval-timer per Circuit/EMOM/AMRAP.
+
 **Focus Mode d'elite — Round 2: rifinitura UX "chiara/comoda/ordinata" (v7.57, 2026-12-07)** — DEPLOYATO
 (commit `fc1ca9e`; il coach l'ha prima provato in locale; auto-deploy NON scattato → fallback
 `create_deployment` `dpl_HzF3dUmcKM7p…` production; live `sw.js` = `v7.57` + firme `span>Ultima<` /

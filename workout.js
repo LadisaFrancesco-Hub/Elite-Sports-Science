@@ -2207,6 +2207,34 @@ export async function saveLiveNextLoad(exIndex, val) {
 /** AudioContext condiviso — creato al primo tap dell'utente */
 let sharedAudioCtx = null;
 
+// ─────────────────────────────────────────────────────────────
+// Screen Wake Lock — schermo sempre acceso durante l'allenamento
+//   (da START a Fine Allenamento, come Hevy/Strong). Evita che lo
+//   schermo si spenga tra una serie e l'altra o durante il recupero.
+//   request() va chiamato da user-gesture o a pagina visibile; il
+//   sentinel si rilascia DA SOLO quando la tab va in background →
+//   ri-acquisito dal listener visibilitychange qui sotto se si è
+//   ancora in Focus. Feature-detected: no-op dove non supportato
+//   (iOS <16.4 / browser senza l'API).
+// ─────────────────────────────────────────────────────────────
+let _wakeLock = null;
+async function requestWakeLock() {
+    try {
+        if (!('wakeLock' in navigator) || _wakeLock) return; // unsupported o già attivo → no-op
+        _wakeLock = await navigator.wakeLock.request('screen');
+        _wakeLock.addEventListener('release', () => { _wakeLock = null; });
+    } catch (e) { _wakeLock = null; } // es. NotAllowedError (tab non visibile) → nessun crash
+}
+async function releaseWakeLock() {
+    const w = _wakeLock; _wakeLock = null;
+    try { if (w) await w.release(); } catch (e) {}
+}
+// Ri-acquisisce il wake lock quando l'app torna in foreground, SOLO se ancora in Focus Mode
+// (il sentinel viene rilasciato automaticamente dal browser quando la tab va in background).
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && document.body.classList.contains('focus-lock')) requestWakeLock();
+});
+
 /**
  * unlockAudio()
  * Tecnica standard per sbloccare l'AudioContext di Safari/iOS:
@@ -3565,6 +3593,8 @@ export function startFocus() {
 
     // Tap su "Inizia allenamento" = user gesture → sblocca l'audio (beep recupero su iOS).
     try { unlockAudio(); } catch (e) {}
+    // …e tiene lo schermo acceso per tutto l'allenamento (rilasciato in exitFocus/endWorkout).
+    requestWakeLock();
 
     // Ricorda la posizione originale per il ripristino all'uscita
     if (!stage._focusHome) stage._focusHome = { parent: stage.parentNode, next: stage.nextSibling };
@@ -3615,6 +3645,7 @@ export function exitFocus() {
     const stage = document.getElementById('lv-exs');
     if (ovl) { ovl.classList.remove('on'); ovl.setAttribute('aria-hidden', 'true'); }
     document.body.classList.remove('focus-lock');
+    releaseWakeLock(); // fine allenamento / uscita → lascia che lo schermo si spenga di nuovo
     if (stage && stage._focusHome) {
         const { parent, next } = stage._focusHome;
         if (next && next.parentNode === parent) parent.insertBefore(stage, next);
