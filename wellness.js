@@ -786,6 +786,54 @@ export function evaluateCnsTest() {
 
 
 // ─────────────────────────────────────────────────────────────
+// 6-bis. persistAnthropoFromWellness()
+//    Rende durevole il peso/BF digitato nel check-in Wellness.
+//    PRIMA: il campo peso (w-weight, oninput=upW) finiva solo in
+//    DB.wellness.weight (volatile) e saveWellnessCloud NON lo
+//    spediva; l'unico punto che scriveva anthropoHistory era il
+//    vecchio submitFB (fine-allenamento classico), MAI percorso
+//    in Focus Mode (_saveAndSend) → per gli atleti in Focus il
+//    peso non si aggiornava mai (restava la voce di creazione).
+//    Ora: dedup per data come il percorso coach (saveBodyComp,
+//    app.js) + sync su atleti.anthropo_history (RLS
+//    athlete_update_own, stesso write già usato da submitFB).
+// ─────────────────────────────────────────────────────────────
+export async function persistAnthropoFromWellness() {
+    const ath = athById(appState.selAthId);
+    if (!ath) return;
+
+    const wEl  = document.getElementById('w-weight');
+    const bfEl = document.getElementById('w-bf');
+    const weight = wEl  ? parseFloat(wEl.value)  : NaN;
+    const bf     = bfEl ? parseFloat(bfEl.value) : NaN;
+    if (isNaN(weight) || weight <= 0) return; // nessun peso valido → niente da salvare
+
+    if (!ath.anthropoHistory) ath.anthropoHistory = [];
+    const date  = new Date().toISOString().slice(0, 10);
+    const entry = { date, weight, bf: isNaN(bf) ? 0 : bf };
+
+    const idx = ath.anthropoHistory.findIndex(h => h.date === date);
+    if (idx >= 0) ath.anthropoHistory[idx] = entry; // stesso giorno → aggiorna
+    else ath.anthropoHistory.push(entry);
+
+    // Campi di riferimento sull'atleta (come saveBodyComp)
+    ath.weight = weight;
+    if (!isNaN(bf)) ath.bf = bf;
+
+    await window.saveDB?.();
+
+    if (window.mySupabase) {
+        try {
+            const { error } = await window.mySupabase.from('atleti')
+                .update({ anthropo_history: ath.anthropoHistory, weight, bf: isNaN(bf) ? 0 : bf })
+                .eq('id', ath.id);
+            if (error) console.warn('[anthropo sync wellness]', error);
+        } catch (e) { console.warn('[anthropo sync wellness]', e); }
+    }
+}
+
+
+// ─────────────────────────────────────────────────────────────
 // 7. confermaWellnessLive()
 //    Sblocco della sessione live dopo la compilazione del
 //    Wellness Check-in. Forza un ultimo salvataggio, emette
@@ -793,6 +841,10 @@ export function evaluateCnsTest() {
 // ─────────────────────────────────────────────────────────────
 export function confermaWellnessLive() {
     saveWellnessCloud();
+    // Peso/BF digitati nel check-in → dato durevole (anthropoHistory + cloud).
+    // Senza questo restavano solo in DB.wellness.weight (volatile) e non arrivavano mai
+    // al dato letto dal coach: l'atleta vedeva "non si aggiorna". Vedi persistAnthropoFromWellness.
+    persistAnthropoFromWellness();
     localStorage.setItem(`qw_done_${appState.selAthId}`, new Date().toISOString().slice(0, 10));
     if (typeof window._updateWellnessBadge === 'function') window._updateWellnessBadge();
 
