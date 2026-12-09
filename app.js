@@ -19,7 +19,7 @@ import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStat
          signFormCheckUrl, hasAnnotations, videoContentRect, drawAnnotationShapes,
          activeMomentShapes, annotationMoments,
          uploadProgressPhoto, signProgressPhotoUrl, hydratePhotoThumbs,
-         sendChatMessage,
+         sendChatMessage, upsertAnthropo,
          PROGRESS_PHOTO_BUCKET } from './utils.js';
 
 // Importazioni circolari risolte: questi moduli importano da state+utils,
@@ -5829,7 +5829,13 @@ export async function submitFB() {
   const ath = athById(appState.selAthId);
   if (ath && DB.wellness.weight) {
   if (!ath.anthropoHistory) ath.anthropoHistory = [];
-  ath.anthropoHistory.push({ date: new Date().toISOString().slice(0,10), weight: parseFloat(DB.wellness.weight), bf: parseFloat(DB.wellness.bf) || 0 });
+  // Upsert non-distruttivo per data: se il check-in ha già scritto la voce di oggi
+  // la aggiorna in loco (niente doppione) e preserva skinfolds/notes/bf esistenti.
+  const _w = parseFloat(DB.wellness.weight);
+  const _bf = parseFloat(DB.wellness.bf);
+  const _next = { date: new Date().toISOString().slice(0,10), weight: _w };
+  if (!isNaN(_bf)) _next.bf = _bf;
+  upsertAnthropo(ath.anthropoHistory, _next);
   }
 
   if (activeSessId && window.carichiFuturi && nextWeekNum <= maxWeeks) {

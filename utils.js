@@ -26,6 +26,19 @@ export function athById(id) {
     return DB.athletes.find(x => x.id === id) || null;
 }
 
+// Upsert non-distruttivo di una voce anthropoHistory per data: fonde con la voce
+// esistente dello stesso giorno (preserva notes/skinfolds/bf già presenti) invece di
+// sostituirla. `next` deve contenere SOLO le chiavi da impostare (es. {date, weight}
+// senza bf se il BF non è stato inserito → il bf esistente resta). Usato dai percorsi
+// wellness-derived (confermaWellnessLive, submitFB); saveBodyComp resta a sostituzione
+// piena di proposito (editor coach che può svuotare note/pliche).
+export function upsertAnthropo(history, next) {
+    if (!Array.isArray(history) || !next || !next.date) return;
+    const i = history.findIndex(h => h.date === next.date);
+    if (i >= 0) history[i] = { ...history[i], ...next };
+    else history.push({ ...next });
+}
+
 // ─────────────────────────────────────────────────────────────
 // DOM HELPERS
 // ─────────────────────────────────────────────────────────────

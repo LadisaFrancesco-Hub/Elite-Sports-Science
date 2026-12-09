@@ -19,7 +19,7 @@
 
 import { DB, appState } from './state.js';
 import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStatus,
-         reconcilePending } from './utils.js';
+         reconcilePending, upsertAnthropo } from './utils.js';
 
 
 // ─────────────────────────────────────────────────────────────
@@ -807,26 +807,29 @@ export async function persistAnthropoFromWellness() {
     const weight = wEl  ? parseFloat(wEl.value)  : NaN;
     const bf     = bfEl ? parseFloat(bfEl.value) : NaN;
     if (isNaN(weight) || weight <= 0) return; // nessun peso valido → niente da salvare
+    const hasBf = !isNaN(bf);
 
     if (!ath.anthropoHistory) ath.anthropoHistory = [];
-    const date  = new Date().toISOString().slice(0, 10);
-    const entry = { date, weight, bf: isNaN(bf) ? 0 : bf };
+    const date = new Date().toISOString().slice(0, 10);
 
-    const idx = ath.anthropoHistory.findIndex(h => h.date === date);
-    if (idx >= 0) ath.anthropoHistory[idx] = entry; // stesso giorno → aggiorna
-    else ath.anthropoHistory.push(entry);
+    // Merge non-distruttivo: scriviamo solo peso (+ BF se inserito) nella voce di oggi,
+    // conservando eventuali campi già presenti (es. skinfolds/notes di una misurazione
+    // composizione del coach salvata lo stesso giorno). BF vuoto → non azzerato.
+    const next = { date, weight };
+    if (hasBf) next.bf = bf;
+    upsertAnthropo(ath.anthropoHistory, next);
 
     // Campi di riferimento sull'atleta (come saveBodyComp)
     ath.weight = weight;
-    if (!isNaN(bf)) ath.bf = bf;
+    if (hasBf) ath.bf = bf;
 
     await window.saveDB?.();
 
     if (window.mySupabase) {
         try {
-            const { error } = await window.mySupabase.from('atleti')
-                .update({ anthropo_history: ath.anthropoHistory, weight, bf: isNaN(bf) ? 0 : bf })
-                .eq('id', ath.id);
+            const payload = { anthropo_history: ath.anthropoHistory, weight };
+            if (hasBf) payload.bf = bf; // non sovrascrivere atleti.bf se il BF non è stato inserito
+            const { error } = await window.mySupabase.from('atleti').update(payload).eq('id', ath.id);
             if (error) console.warn('[anthropo sync wellness]', error);
         } catch (e) { console.warn('[anthropo sync wellness]', e); }
     }
