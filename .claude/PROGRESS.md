@@ -83,6 +83,37 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Refinement — merge non-distruttivo anthropoHistory (v7.60, 2026-12-09)** — DEPLOYATO
+(commit `140cabe`; auto-deploy NON scattato → fallback `create_deployment`
+`dpl_5NimcLkueJSeQcow4KjRpKpHkvrm` production; live `sw.js`=`v7.60` + `upsertAnthropo`
+presente in `utils.js`/`wellness.js`/`app.js?v=7.60`, via curl). Follow-up del rilievo
+non-bloccante emerso al gate di v7.59. **Due problemi** (verificati con Explore sulla mappa
+`anthropoHistory`): (1) `persistAnthropoFromWellness` faceva **dedup per data con
+sostituzione piena** → se il coach salvava una misurazione composizione **oggi** (voce con
+`skinfolds`/`notes` da `saveBodyComp`) e poi l'atleta confermava il check-in Wellness lo
+stesso giorno, la voce veniva sovrascritta e `skinfolds`/`notes` persi (li legge/mostra
+`renderBodyComp`, analytics.js:1874); inoltre BF vuoto → scritto `0` (azzerava il BF). (2)
+`submitFB` (fine-allenamento classico, **ancora raggiungibile** via `index.html:1072`;
+fallback quando si entra in `'sessione'` senza passare dal check-in — ingressi diretti
+`app.js:2477/2709/2913/2921`) faceva **push senza dedup** → dopo v7.59 possibile **doppione
+stesso-giorno** se check-in + submitFB giravano entrambi. **Fix**: nuovo helper condiviso
+**`upsertAnthropo(history, next)`** in `utils.js` (upsert per data con merge
+`{...esistente, ...next}`; i chiamanti passano **solo** le chiavi da scrivere → `bf` omesso
+se non inserito ⇒ non azzera il BF/skinfolds/notes già presenti). Usato da
+`persistAnthropoFromWellness` (+ payload cloud `bf` condizionale, non sovrascrive
+`atleti.bf` se vuoto) e da `submitFB`; **`saveBodyComp` NON toccato** (editor coach a
+sostituzione piena di proposito, deve poter svuotare note/pliche). **Verifica Chromium
+reale** (harness ES-module, Supabase stubbato): 5/5 scenari — (1) coach same-day + BF vuoto
+→ 1 voce, peso aggiornato, skinfolds/notes preservati, `bf` **non** azzerato, payload cloud
+**senza** `bf`; (2) BF inserito → `bf` aggiornato + preservati gli altri campi; (3) nuova
+voce senza chiave `bf` (reader `h.bf != null` = "non misurato"); (4) submitFB stesso giorno
+→ **niente doppione** (merge in loco); (5) peso vuoto → no-op. 0 errori console di prodotto
+(solo favicon 404). **Gate** sui 7 angoli (diff +34 righe, 3 file): nessun rilievo bloccante
+(l'unico comportamento rimosso è lo zero-forzato del BF = il difetto stesso; nessun reader
+dipende da voci duplicate). `node --check` OK. Nessuna migrazione/colonna/RLS nuova (stesso
+write `atleti.anthropo_history` già validato) → e2e RLS non necessario. Bump 7.59→7.60
+(sw.js+index.html `var V`).
+
 **Bugfix — peso atleta durevole dal check-in Wellness (v7.59, 2026-12-08)** — DEPLOYATO
 (commit `2e27ef9`; auto-deploy NON scattato → fallback `create_deployment`
 `dpl_4MDTzyQULtA8g9U1KU3aB9bQ2A7n` production; live `sw.js`=`v7.59` + 4 occorrenze
