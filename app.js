@@ -5540,14 +5540,48 @@ export function openBodyCompModal() {
   document.getElementById('bc-skinfold-toggle').checked = false;
   document.getElementById('bc-skinfold-section').style.display = 'none';
 
+  // Azzera i campi circonferenze e nascondi la sezione
+  CIRC_FIELDS.forEach(f => { const el = document.getElementById(f.id); if (el) el.value = ''; });
+  document.getElementById('bc-circ-toggle').checked = false;
+  document.getElementById('bc-circ-section').style.display = 'none';
+
   // Pre-fill dall'ultima misurazione dell'atleta selezionato
   const ath = DB.athletes.find(a => a.id === appState.selAthId);
   if (ath && ath.anthropoHistory && ath.anthropoHistory.length) {
   const last = ath.anthropoHistory[ath.anthropoHistory.length - 1];
   if (last.weight) document.getElementById('bc-weight').value = last.weight;
   if (last.bf != null) document.getElementById('bc-bf').value = last.bf;
+  if (last.circumferences) {
+  let any = false;
+  CIRC_FIELDS.forEach(f => {
+  const v = last.circumferences[f.key];
+  if (v != null) { const el = document.getElementById(f.id); if (el) el.value = v; any = true; }
+  });
+  if (any) {
+  document.getElementById('bc-circ-toggle').checked = true;
+  document.getElementById('bc-circ-section').style.display = 'block';
+  }
+  }
   }
   openMo('mo-body-comp');
+}
+
+// Mappa campo input → chiave in entry.circumferences (SX/DX dove bilaterale)
+const CIRC_FIELDS = [
+  { id: 'bc-c-waist',   key: 'waist'   },
+  { id: 'bc-c-hips',    key: 'hips'    },
+  { id: 'bc-c-chest',   key: 'chest'   },
+  { id: 'bc-c-arm-l',   key: 'arm_l'   },
+  { id: 'bc-c-arm-r',   key: 'arm_r'   },
+  { id: 'bc-c-thigh-l', key: 'thigh_l' },
+  { id: 'bc-c-thigh-r', key: 'thigh_r' },
+  { id: 'bc-c-calf-l',  key: 'calf_l'  },
+  { id: 'bc-c-calf-r',  key: 'calf_r'  },
+];
+
+export function toggleCircInputs() {
+  const show = document.getElementById('bc-circ-toggle').checked;
+  document.getElementById('bc-circ-section').style.display = show ? 'block' : 'none';
 }
 
 export function toggleSkinfoldInputs() {
@@ -5612,6 +5646,16 @@ export async function saveBodyComp() {
   const s2 = parseFloat(document.getElementById('bc-sf2').value) || 0;
   const s3 = parseFloat(document.getElementById('bc-sf3').value) || 0;
   if (s1 && s2 && s3) entry.skinfolds = [s1, s2, s3];
+  }
+
+  // Circonferenze (cm) — solo le chiavi effettivamente valorizzate (> 0)
+  if (document.getElementById('bc-circ-toggle')?.checked) {
+  const circ = {};
+  CIRC_FIELDS.forEach(f => {
+  const v = parseFloat(document.getElementById(f.id)?.value);
+  if (!isNaN(v) && v > 0) circ[f.key] = v;
+  });
+  if (Object.keys(circ).length) entry.circumferences = circ;
   }
 
   // Sostituisce se stessa data, altrimenti push

@@ -69,7 +69,7 @@ import { saveDB, seed, clearDemoData, go, toggleMobileMenu, renderWeekWidget,
          annotTool, annotColor, annotUndo, annotClearMoment,
          renderMacro,
          sendWellnessReminders,
-         openBodyCompModal, toggleSkinfoldInputs, calcBFFromSkinfolds, saveBodyComp,
+         openBodyCompModal, toggleSkinfoldInputs, toggleCircInputs, calcBFFromSkinfolds, saveBodyComp,
          renderProgressPhotos, renderPhotoCompare, openPhotoUpload, onProgressPhotoPick,
          deleteProgressPhoto, openPhotoLightbox, setCompareDate,
          updateSessionType, addEmom, addAmrap, addTabata,
@@ -187,7 +187,7 @@ Object.assign(window, {
     // Test Atletici
     openTestModal, onTestCategoryChange, onTestNameChange, saveTest,
     // Body Composition
-    openBodyCompModal, toggleSkinfoldInputs, calcBFFromSkinfolds, saveBodyComp,
+    openBodyCompModal, toggleSkinfoldInputs, toggleCircInputs, calcBFFromSkinfolds, saveBodyComp,
     // Foto progressi
     renderProgressPhotos, renderPhotoCompare, openPhotoUpload, onProgressPhotoPick,
     deleteProgressPhoto, openPhotoLightbox, setCompareDate,

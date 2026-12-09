@@ -44,7 +44,19 @@ function _chartLoadFail(e) {
 let e1rmChartInstance = null;
 let hrvPerfChart = null;
 let bodyCompChart = null;
+let circChart = null;
 let testChartInstance = null;
+
+// Catalogo circonferenze (cm) tracciate nel tempo. Le bilaterali leggono
+// `${key}_l`/`${key}_r` in entry.circumferences; le assiali leggono `key`.
+const CIRC_METRICS = [
+  { key: 'waist', label: 'Vita' },
+  { key: 'hips',  label: 'Fianchi' },
+  { key: 'chest', label: 'Torace' },
+  { key: 'arm',   label: 'Braccio',   bilateral: true },
+  { key: 'thigh', label: 'Coscia',    bilateral: true },
+  { key: 'calf',  label: 'Polpaccio', bilateral: true },
+];
 
 
 // ─────────────────────────────────────────────────────────────
@@ -1790,6 +1802,7 @@ export function renderBodyComp(ath) {
   kpisEl.innerHTML = '<div style="color:var(--muted);font-size:12px;grid-column:1/-1;text-align:center;padding:8px 0;">Nessuna misurazione registrata.</div>';
   canvas.style.display = 'none';
   histEl.innerHTML = '';
+  renderCircTrend(ath, []); // azzera selettore/grafico circonferenze dell'atleta precedente
   return;
   }
 
@@ -1870,11 +1883,15 @@ export function renderBodyComp(ath) {
   }
   });
 
+  // ── Trend circonferenze (selettore per-misura, come e1RM per-alzata) ──
+  renderCircTrend(ath, history);
+
   // ── Storico misurazioni ──────────────────────────────────
   const rows = [...history].reverse().map(h => {
   const lm = (h.weight && h.bf != null) ? (h.weight * (1 - h.bf / 100)).toFixed(1) : '—';
   const sfStr = h.skinfolds && h.skinfolds.length === 3
   ? `<span style="color:var(--muted);margin-left:4px;">· Pliche: ${h.skinfolds.map(s => s + 'mm').join(' / ')}</span>` : '';
+  const circStr = circSummary(h.circumferences);
   return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:4px;">
   <span style="font-size:11px;color:var(--muted);">${h.date}</span>
   <span style="font-size:12px;font-weight:700;">
@@ -1883,10 +1900,102 @@ export function renderBodyComp(ath) {
   <span style="color:var(--muted);margin:0 4px;">·</span><span style="color:var(--text)">M.M. ${lm}kg</span>
   ${sfStr}
   </span>
+  ${circStr ? `<span style="font-size:10px;color:var(--muted);width:100%;">${circStr}</span>` : ''}
   ${h.notes ? `<span style="font-size:10px;color:var(--muted);font-style:italic;width:100%;">${escHtml(h.notes)}</span>` : ''}
   </div>`;
   }).join('');
   histEl.innerHTML = rows || '<div style="color:var(--muted);font-size:12px;padding:8px 0;">Nessun dato.</div>';
+}
+
+// Riassunto compatto circonferenze per una voce storica (bilaterali → "SX/DX").
+function circSummary(circ) {
+  if (!circ) return '';
+  const parts = CIRC_METRICS.map(m => {
+  if (m.bilateral) {
+  const l = circ[m.key + '_l'], r = circ[m.key + '_r'];
+  if (l == null && r == null) return null;
+  return `${m.label} ${l ?? '—'}/${r ?? '—'}`;
+  }
+  return circ[m.key] != null ? `${m.label} ${circ[m.key]}` : null;
+  }).filter(Boolean);
+  return parts.length ? '· Circonf: ' + parts.join(' · ') : '';
+}
+
+// ─────────────────────────────────────────────────────────────
+// renderCircTrend(ath, history)
+// Selettore per-misura + grafico a linee delle circonferenze nel tempo
+// (stesso pattern dell'e1RM per-alzata). Le bilaterali mostrano SX e DX
+// come due linee, così l'asimmetria è visibile a colpo d'occhio.
+// ─────────────────────────────────────────────────────────────
+function renderCircTrend(ath, history) {
+  const selEl = document.getElementById('an-circ-metric');
+  const wrapEl = document.getElementById('an-circ-wrap');
+  const canvas = document.getElementById('an-bc-circ-chart');
+  if (!selEl || !wrapEl || !canvas) return;
+
+  const hasVal = (h, m) => !h.circumferences ? false : (m.bilateral
+  ? (h.circumferences[m.key + '_l'] != null || h.circumferences[m.key + '_r'] != null)
+  : (h.circumferences[m.key] != null));
+  const avail = CIRC_METRICS.filter(m => history.some(h => hasVal(h, m)));
+
+  if (circChart) { circChart.destroy(); circChart = null; }
+
+  if (avail.length === 0) {
+  selEl.innerHTML = '';
+  wrapEl.style.display = 'none';
+  return;
+  }
+
+  const athId = ath ? ath.id : '';
+  const saved = localStorage.getItem('coachOS_an_circ_metric_' + athId);
+  const selKey = avail.some(m => m.key === saved) ? saved : avail[0].key;
+  const metric = avail.find(m => m.key === selKey);
+
+  selEl.innerHTML = `
+  <label style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;">Circonferenza nel tempo</label>
+  <select onchange="localStorage.setItem('coachOS_an_circ_metric_${athId}',this.value);renderAnalytics()" style="width:100%">
+  ${avail.map(m => `<option value="${m.key}" ${m.key === selKey ? 'selected' : ''}>${escHtml(m.label)}</option>`).join('')}
+  </select>`;
+  wrapEl.style.display = 'block';
+
+  const labels = history.map(h => h.date.slice(5));
+  const pick = k => history.map(h => {
+  const v = h.circumferences ? h.circumferences[k] : null;
+  return (v != null && !isNaN(v)) ? Number(v) : null;
+  });
+
+  let datasets, allVals;
+  if (metric.bilateral) {
+  const lData = pick(metric.key + '_l');
+  const rData = pick(metric.key + '_r');
+  allVals = [...lData, ...rData].filter(v => v != null);
+  datasets = [
+  { label: metric.label + ' SX', data: lData, borderColor: AX.accent, backgroundColor: axAreaFill(0.18),
+  borderWidth: 2.5, pointBackgroundColor: AX.accentHi, pointBorderColor: AX.bg, pointBorderWidth: 2,
+  pointRadius: axLastPointOnly(lData.length, 5), pointHoverRadius: 6, tension: 0.35, cubicInterpolationMode: 'monotone', fill: false, spanGaps: true },
+  { label: metric.label + ' DX', data: rData, borderColor: '#a78bfa',
+  borderWidth: 2.5, pointBackgroundColor: '#a78bfa', pointBorderColor: AX.bg, pointBorderWidth: 2,
+  pointRadius: axLastPointOnly(rData.length, 5), pointHoverRadius: 6, tension: 0.35, cubicInterpolationMode: 'monotone', fill: false, spanGaps: true },
+  ];
+  } else {
+  const data = pick(metric.key);
+  allVals = data.filter(v => v != null);
+  datasets = [
+  { label: metric.label, data, borderColor: AX.accent, backgroundColor: axAreaFill(0.34),
+  borderWidth: 2.5, pointBackgroundColor: AX.accentHi, pointBorderColor: AX.bg, pointBorderWidth: 2.5,
+  pointRadius: axLastPointOnly(data.length, 5.5), pointHoverRadius: 6, tension: 0.35, cubicInterpolationMode: 'monotone', fill: true, spanGaps: true },
+  ];
+  }
+
+  const _opts = axChartOptions();
+  Object.assign(_opts.scales.y, axHonestRange(allVals));
+  _opts.scales.y.ticks.callback = v => v + ' cm';
+  _opts.plugins.tooltip.callbacks = { label: c => `${c.dataset.label}: ${c.parsed.y} cm` };
+  if (metric.bilateral) {
+  _opts.plugins.legend = { display: true, labels: { color: AX.tick, font: { family: AX.mono, size: 9.5 }, boxWidth: 10, boxHeight: 10 } };
+  }
+
+  circChart = new Chart(canvas, { type: 'line', data: { labels, datasets }, options: _opts });
 }
 
 // ─────────────────────────────────────────────────────────────

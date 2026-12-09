@@ -1147,6 +1147,8 @@
   </div>
   <div id="an-bc-kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;"></div>
   <div style="position:relative;height:180px;margin-bottom:12px;"><canvas id="an-bc-chart"></canvas></div>
+  <div id="an-circ-metric" style="margin-bottom:8px;"></div>
+  <div id="an-circ-wrap" style="position:relative;height:160px;margin-bottom:12px;display:none;"><canvas id="an-bc-circ-chart"></canvas></div>
   <div id="an-bc-history" style="font-size:12px;max-height:140px;overflow-y:auto;color:var(--text);"></div>
   </div>
 
@@ -1607,6 +1609,43 @@
   </div>
   <div id="bc-jp-result" style="font-size:11px;color:var(--teal);font-weight:700;text-align:center;margin-top:8px;"></div>
   </div>
+  <div style="margin:10px 0 6px;">
+  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--muted);">
+  <input type="checkbox" id="bc-circ-toggle" onchange="toggleCircInputs()" style="accent-color:var(--teal);">
+  Circonferenze (cm)
+  </label>
+  </div>
+  <div id="bc-circ-section" style="display:none;background:var(--s1);border-radius:8px;padding:10px;margin-bottom:8px;">
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:4px;font-size:10px;font-weight:700;color:var(--muted);text-align:center;">
+  <span>VITA</span><span>FIANCHI</span><span>TORACE</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+  <input type="number" id="bc-c-waist" placeholder="cm" step="0.1">
+  <input type="number" id="bc-c-hips" placeholder="cm" step="0.1">
+  <input type="number" id="bc-c-chest" placeholder="cm" step="0.1">
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:4px;font-size:10px;font-weight:700;color:var(--muted);text-align:center;">
+  <span>BRACCIO SX</span><span>BRACCIO DX</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;">
+  <input type="number" id="bc-c-arm-l" placeholder="cm" step="0.1">
+  <input type="number" id="bc-c-arm-r" placeholder="cm" step="0.1">
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:4px;font-size:10px;font-weight:700;color:var(--muted);text-align:center;">
+  <span>COSCIA SX</span><span>COSCIA DX</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;">
+  <input type="number" id="bc-c-thigh-l" placeholder="cm" step="0.1">
+  <input type="number" id="bc-c-thigh-r" placeholder="cm" step="0.1">
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:4px;font-size:10px;font-weight:700;color:var(--muted);text-align:center;">
+  <span>POLPACCIO SX</span><span>POLPACCIO DX</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+  <input type="number" id="bc-c-calf-l" placeholder="cm" step="0.1">
+  <input type="number" id="bc-c-calf-r" placeholder="cm" step="0.1">
+  </div>
+  </div>
   <div class="fg"><label class="fl" for="bc-notes">Note</label><input type="text" id="bc-notes" placeholder="es. mattino a digiuno"></div>
   <button class="btn btn-p" style="width:100%;margin-top:8px;" onclick="saveBodyComp()"> Salva</button>
   </div>
@@ -1855,7 +1894,7 @@
      ⚠️ Bump APP_ASSET_VERSION insieme ad APP_VERSION in sw.js ad ogni deploy. -->
 <script>
 (function () {
-  var V = '7.61'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
+  var V = '7.62'; // APP_ASSET_VERSION — tenere in sync con sw.js APP_VERSION
   var MODS = ['state','utils','app','auth','wellness','workout','analytics','billing','badges','nutrition','team','branding','wearable'];
   var imports = {};
   MODS.forEach(function (m) { imports['./' + m + '.js'] = './' + m + '.js?v=' + V; });
