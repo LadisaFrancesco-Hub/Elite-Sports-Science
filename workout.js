@@ -2281,6 +2281,80 @@ export function playTimerEndSound() {
     }
 }
 
+/**
+ * _beep(freq, durMs, vol)
+ * Beep sinusoidale breve e parametrico con fade-out esponenziale.
+ * Usato dall'interval-timer immersivo dei circuiti (preavviso 3-2-1 e toni
+ * di cambio fase). Riusa sharedAudioCtx già sbloccato da unlockAudio().
+ */
+function _beep(freq, durMs = 120, vol = 0.8) {
+    try {
+        const ctx  = sharedAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durMs / 1000);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + durMs / 1000);
+    } catch (e) { /* audio non supportato: il countdown resta comunque visivo */ }
+}
+
+/** Tono di cambio fase circuito: acuto all'avvio del LAVORO, grave al RECUPERO. */
+function _phaseCue(isWork) {
+    if ('vibrate' in navigator) navigator.vibrate(isWork ? [90, 60, 90] : 70);
+    _beep(isWork ? 1046 : 523, 170, 0.9);
+}
+
+/**
+ * Beep di preavviso negli ultimi 3 secondi di una fase (…3·2·1).
+ * Dedup via state._cuedSec: l'interval gira a 250ms, quindi non ri-beepa lo stesso secondo.
+ */
+function _leadInBeep(state, timeLeft) {
+    if (timeLeft >= 1 && timeLeft <= 3 && state._cuedSec !== timeLeft) {
+        state._cuedSec = timeLeft;
+        _beep(660, 80, 0.6);
+    }
+}
+
+/**
+ * Promuove/declina il layer immersivo full-screen dei circuiti in Focus Mode.
+ * L'overlay riceve .focus-circuit-running SOLO se almeno un circuito è in esecuzione
+ * E siamo in Focus Mode: mentre è attivo, il circuito "possiede" lo schermo (chrome pager nascosta).
+ */
+function _syncCircuitChrome() {
+    const ovl = document.getElementById('focus-ovl');
+    if (!ovl) return;
+    const states  = window.circuitStates || {};
+    const anyRun  = Object.keys(states).some(k => states[k] && states[k].running);
+    const inFocus = document.body.classList.contains('focus-lock');
+    ovl.classList.toggle('focus-circuit-running', anyRun && inFocus);
+}
+
+/**
+ * Marca la card del circuito come completata (i circuiti non hanno pallini .dot):
+ * così _focusCardDone la riconosce e il pallino di progresso globale .fdot si riempie.
+ */
+function _markCircuitDone(circuitIdx) {
+    const blk = document.getElementById(`circuit-block-${circuitIdx}`);
+    if (blk) blk.classList.add('circuit-done');
+    _syncCircuitChrome();
+    updateFocusChrome();
+}
+
+/** Ferma tutti i circuiti in esecuzione (cleanup all'uscita da Focus / fine allenamento). */
+function _stopAllCircuits() {
+    const states = window.circuitStates || {};
+    Object.keys(states).forEach(k => {
+        const st = states[k];
+        if (st && st.interval) clearInterval(st.interval);
+        if (st) { states[k].running = false; window.circuitStates[k] = null; }
+    });
+    _syncCircuitChrome();
+}
+
 
 // ─────────────────────────────────────────────────────────────
 // 10. TIMER RECUPERO (REST)
@@ -2523,6 +2597,8 @@ function _buildCircuitCardInner(ex, i) {
                style="color:var(--text);">${formatTime(meta.workTime)}</div>
           <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;"
                id="circ-exname-${i}">${circExs[0] ? circExs[0].name : '—'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;min-height:14px;"
+               id="circ-next-${i}"></div>
           <div style="font-size:11px;color:var(--muted);margin-bottom:14px;"
                id="circ-progress-${i}">Giro 1/${meta.rounds} · Esercizio 1/${circExs.length}</div>
           <button id="circ-btn-${i}"
@@ -2578,6 +2654,7 @@ function _buildEmomCard(ex, i) {
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--teal);" id="circ-phase-${i}">Pronto</div>
           <div class="circuit-time-display" id="circ-display-${i}" style="color:var(--text);">1:00</div>
           <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;" id="circ-exname-${i}">${circExs[0] ? circExs[0].name : '—'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;min-height:14px;" id="circ-next-${i}"></div>
           <div style="font-size:11px;color:var(--muted);margin-bottom:14px;" id="circ-progress-${i}">Minuto 1/${dur}</div>
           <button id="circ-btn-${i}" onclick="startCircuit(${i})" style="width:100%;padding:14px;background:var(--teal);color:#000;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:0.5px;">▶ START EMOM</button>
         </div>
@@ -2675,6 +2752,7 @@ function _buildTabataCard(ex, i) {
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--coral);" id="circ-phase-${i}">Pronto</div>
           <div class="circuit-time-display" id="circ-display-${i}" style="color:var(--text);">${work}"</div>
           <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;" id="circ-exname-${i}">${circExs[0] ? circExs[0].name : '—'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;min-height:14px;" id="circ-next-${i}"></div>
           <div style="font-size:11px;color:var(--muted);margin-bottom:14px;" id="circ-progress-${i}">Es. 1/${circExs.length} · Round 1/${rounds}</div>
           <button id="circ-btn-${i}" onclick="startCircuit(${i})" style="width:100%;padding:14px;background:var(--coral);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:0.5px;">▶ START TABATA</button>
         </div>
@@ -2707,7 +2785,6 @@ export function startCircuit(circuitIdx) {
     }
 
     // Nuova esecuzione — stato iniziale per-mode
-    const mode = ex.circuitMode || 'circuit';
     window.circuitStates[circuitIdx] = {
         running: true,
         phase:   'work',
@@ -2716,10 +2793,25 @@ export function startCircuit(circuitIdx) {
         minute:  1,         // EMOM
         amrapRounds: 0,     // AMRAP
         interval: null,
-        endTime:  null
+        endTime:  null,
+        _cuedSec: null
     };
 
-    _tickCircuit(circuitIdx, ex);
+    // Ripartenza pulita: togli l'eventuale marcatore "completato" (RICOMINCIA)
+    const blk = document.getElementById(`circuit-block-${circuitIdx}`);
+    if (blk) blk.classList.remove('circuit-done');
+
+    // In Focus Mode: schermo immersivo + "preparati" 3-2-1 (riusa _focusCountdown) prima del tick.
+    const inFocus = document.body.classList.contains('focus-lock');
+    _syncCircuitChrome();
+    if (inFocus) {
+        _focusCountdown(() => {
+            const st = window.circuitStates[circuitIdx];
+            if (st && st.running) _tickCircuit(circuitIdx, ex);
+        });
+    } else {
+        _tickCircuit(circuitIdx, ex);
+    }
 }
 
 /**
@@ -2758,23 +2850,33 @@ export function _tickCircuit(circuitIdx, ex) {
     const totalRounds = meta.rounds || 3;
     const currentEx   = circExs[state.exIdx];
 
+    // "Prossimo" solo in fase di lavoro (nelle fasi di riposo l'exName mostra già cosa viene dopo)
+    let nextName = '';
+    if (state.phase === 'work') {
+        if (state.exIdx < circExs.length - 1) nextName = circExs[state.exIdx + 1].name;
+        else if (state.round < totalRounds)   nextName = `Riposo · Giro ${state.round + 1}`;
+    }
+
     // Aggiorna UI
     const box    = document.getElementById(`circ-timer-box-${circuitIdx}`);
     const phaseEl= document.getElementById(`circ-phase-${circuitIdx}`);
     const dispEl = document.getElementById(`circ-display-${circuitIdx}`);
     const exNameEl= document.getElementById(`circ-exname-${circuitIdx}`);
+    const nextEl = document.getElementById(`circ-next-${circuitIdx}`);
     const progEl = document.getElementById(`circ-progress-${circuitIdx}`);
     const btn    = document.getElementById(`circ-btn-${circuitIdx}`);
 
-    if (box)     box.classList.add('circuit-running');
+    if (box)     { box.classList.add('circuit-running'); box.style.setProperty('--flood', phaseColor); }
     if (phaseEl) { phaseEl.textContent = phaseLabel; phaseEl.style.color = phaseColor; }
     if (dispEl)  { dispEl.textContent = formatTime(phaseDuration); dispEl.style.color = phaseColor; }
     if (exNameEl)exNameEl.textContent = state.phase === 'rest-round'
         ? '— Riposo tra i giri —'
         : (currentEx ? currentEx.name : '—');
+    if (nextEl)  nextEl.textContent = nextName ? `↳ poi: ${nextName}` : '';
     if (progEl)  progEl.textContent =
         `Giro ${state.round}/${totalRounds} · Esercizio ${state.exIdx + 1}/${circExs.length}`;
     if (btn)     { btn.textContent = '■ RESET'; btn.style.background = 'var(--coral)'; btn.style.color = '#fff'; }
+    state._cuedSec = null;   // reset preavviso per la nuova fase
 
     // Evidenzia l'esercizio corrente nella lista
     circExs.forEach((_, idx) => {
@@ -2792,7 +2894,6 @@ export function _tickCircuit(circuitIdx, ex) {
 
         if (timeLeft <= 0) {
             clearInterval(state.interval);
-            playTimerEndSound();
 
             // Transizione di fase
             if (state.phase === 'work') {
@@ -2800,32 +2901,39 @@ export function _tickCircuit(circuitIdx, ex) {
                     // Ci sono altri esercizi nello stesso giro
                     state.exIdx++;
                     state.phase = 'rest-ex';
+                    _phaseCue(false);
                 } else if (state.round < totalRounds) {
                     // Fine del giro, ma ci sono altri giri
                     state.phase = 'rest-round';
+                    _phaseCue(false);
                 } else {
                     // Circuito completato!
                     state.running = false;
                     window.circuitStates[circuitIdx] = null;
-                    if (box)     box.classList.remove('circuit-running');
+                    if (box)     { box.classList.remove('circuit-running'); box.style.removeProperty('--flood'); }
                     if (phaseEl) { phaseEl.textContent = 'COMPLETATO!'; phaseEl.style.color = 'var(--teal)'; }
                     if (dispEl)  { dispEl.textContent = '0:00'; dispEl.style.color = 'var(--teal)'; }
                     if (exNameEl)exNameEl.textContent = 'Ottimo lavoro!';
+                    if (nextEl)  nextEl.textContent = '';
                     if (progEl)  progEl.textContent = `${totalRounds} giri completati`;
                     if (btn)     { btn.textContent = '▶ RICOMINCIA'; btn.style.background = 'var(--teal)'; btn.style.color = '#000'; }
-                    if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+                    _markCircuitDone(circuitIdx);
+                    playTimerEndSound();
                     return;
                 }
             } else if (state.phase === 'rest-ex') {
                 state.phase = 'work';
+                _phaseCue(true);
             } else if (state.phase === 'rest-round') {
                 state.round++;
                 state.exIdx = 0;
                 state.phase = 'work';
+                _phaseCue(true);
             }
 
             _tickCircuit(circuitIdx, ex);
         } else {
+            _leadInBeep(state, timeLeft);
             if (dispEl) dispEl.textContent = formatTime(timeLeft);
         }
     }, 250);
@@ -2841,16 +2949,23 @@ function _tickEmom(idx, ex, state) {
     const phaseEl  = document.getElementById(`circ-phase-${idx}`);
     const dispEl   = document.getElementById(`circ-display-${idx}`);
     const exNameEl = document.getElementById(`circ-exname-${idx}`);
+    const nextEl   = document.getElementById(`circ-next-${idx}`);
     const progEl   = document.getElementById(`circ-progress-${idx}`);
     const btn      = document.getElementById(`circ-btn-${idx}`);
     const box      = document.getElementById(`circ-timer-box-${idx}`);
 
-    if (box)     box.classList.add('circuit-running');
+    // Esercizio del minuto successivo (se c'è)
+    const nextEx = (state.minute < dur && circExs.length)
+        ? circExs[state.minute % circExs.length] : null;
+
+    if (box)     { box.classList.add('circuit-running'); box.style.setProperty('--flood', 'var(--teal)'); }
     if (phaseEl) { phaseEl.textContent = `MINUTO ${state.minute}/${dur}`; phaseEl.style.color = 'var(--teal)'; }
     if (dispEl)  { dispEl.textContent = '1:00'; dispEl.style.color = 'var(--teal)'; }
     if (exNameEl)exNameEl.textContent = curEx ? curEx.name : '—';
+    if (nextEl)  nextEl.textContent = nextEx ? `↳ poi: ${nextEx.name}` : '';
     if (progEl)  progEl.textContent   = curEx && curEx.note ? curEx.note : `Minuto ${state.minute}/${dur}`;
     if (btn)     { btn.textContent = '■ RESET'; btn.style.background = 'var(--coral)'; btn.style.color = '#fff'; }
+    state._cuedSec = null;
 
     circExs.forEach((_, i) => {
         const el = document.getElementById(`circ-ex-item-${idx}-${i}`);
@@ -2863,21 +2978,24 @@ function _tickEmom(idx, ex, state) {
         const left = Math.round((state.endTime - Date.now()) / 1000);
         if (left <= 0) {
             clearInterval(state.interval);
-            playTimerEndSound();
             if (state.minute >= dur) {
                 state.running = false; window.circuitStates[idx] = null;
-                if (box)     box.classList.remove('circuit-running');
+                if (box)     { box.classList.remove('circuit-running'); box.style.removeProperty('--flood'); }
                 if (phaseEl) { phaseEl.textContent = 'COMPLETATO!'; phaseEl.style.color = 'var(--teal)'; }
                 if (dispEl)  { dispEl.textContent = '0:00'; dispEl.style.color = 'var(--teal)'; }
                 if (exNameEl)exNameEl.textContent = 'Ottimo lavoro!';
+                if (nextEl)  nextEl.textContent = '';
                 if (progEl)  progEl.textContent = `${dur} minuti completati`;
                 if (btn)     { btn.textContent = '▶ RICOMINCIA'; btn.style.background = 'var(--teal)'; btn.style.color = '#000'; }
-                if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+                _markCircuitDone(idx);
+                playTimerEndSound();
             } else {
                 state.minute++;
+                _phaseCue(true);
                 _tickEmom(idx, ex, state);
             }
         } else {
+            _leadInBeep(state, left);
             if (dispEl) dispEl.textContent = formatTime(left);
         }
     }, 250);
@@ -2894,11 +3012,12 @@ function _tickAmrap(idx, ex, state) {
     const lapBtn   = document.getElementById(`circ-lap-${idx}`);
     const box      = document.getElementById(`circ-timer-box-${idx}`);
 
-    if (box)     box.classList.add('circuit-running');
+    if (box)     { box.classList.add('circuit-running'); box.style.setProperty('--flood', 'var(--blue)'); }
     if (phaseEl) { phaseEl.textContent = 'IN CORSO'; phaseEl.style.color = 'var(--blue)'; }
     if (dispEl)  { dispEl.textContent = formatTime(dur); dispEl.style.color = 'var(--blue)'; }
     if (lapBtn)  lapBtn.style.display = 'block';
     if (btn)     { btn.textContent = '■ STOP'; btn.style.background = 'var(--coral)'; btn.style.color = '#fff'; }
+    state._cuedSec = null;
 
     const endTime = Date.now() + dur * 1000;
     state.endTime = endTime;
@@ -2910,16 +3029,17 @@ function _tickAmrap(idx, ex, state) {
         if (roundsEl) roundsEl.textContent = rounds;
         if (left <= 0) {
             clearInterval(state.interval);
-            playTimerEndSound();
             state.running = false; window.circuitStates[idx] = null;
-            if (box)     box.classList.remove('circuit-running');
+            if (box)     { box.classList.remove('circuit-running'); box.style.removeProperty('--flood'); }
             if (phaseEl) { phaseEl.textContent = 'TEMPO!'; phaseEl.style.color = 'var(--coral)'; }
             if (dispEl)  { dispEl.textContent = '0:00'; dispEl.style.color = 'var(--coral)'; }
             if (progEl)  progEl.textContent = `${rounds} giri completati`;
             if (lapBtn)  lapBtn.style.display = 'none';
             if (btn)     { btn.textContent = '▶ RICOMINCIA'; btn.style.background = 'var(--blue)'; btn.style.color = '#fff'; }
-            if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+            _markCircuitDone(idx);
+            playTimerEndSound();
         } else {
+            _leadInBeep(state, left);
             if (dispEl) dispEl.textContent = formatTime(left);
         }
     }, 250);
@@ -2950,16 +3070,24 @@ function _tickTabata(idx, ex, state) {
     const phaseEl  = document.getElementById(`circ-phase-${idx}`);
     const dispEl   = document.getElementById(`circ-display-${idx}`);
     const exNameEl = document.getElementById(`circ-exname-${idx}`);
+    const nextEl   = document.getElementById(`circ-next-${idx}`);
     const progEl   = document.getElementById(`circ-progress-${idx}`);
     const btn      = document.getElementById(`circ-btn-${idx}`);
     const box      = document.getElementById(`circ-timer-box-${idx}`);
 
-    if (box)     box.classList.add('circuit-running');
-    if (phaseEl) { phaseEl.textContent = isWork ? 'LAVORO' : 'RIPOSO'; phaseEl.style.color = isWork ? 'var(--coral)' : 'var(--muted)'; }
-    if (dispEl)  { dispEl.textContent = formatTime(phaseDur); dispEl.style.color = isWork ? 'var(--coral)' : 'var(--muted)'; }
+    // Prossimo esercizio quando sta per cambiare (ultimo round dell'esercizio corrente)
+    const nextName = (isWork && state.round >= rounds && state.exIdx < circExs.length - 1)
+        ? circExs[state.exIdx + 1].name : '';
+    const floodColor = isWork ? 'var(--coral)' : 'var(--muted)';
+
+    if (box)     { box.classList.add('circuit-running'); box.style.setProperty('--flood', floodColor); }
+    if (phaseEl) { phaseEl.textContent = isWork ? 'LAVORO' : 'RIPOSO'; phaseEl.style.color = floodColor; }
+    if (dispEl)  { dispEl.textContent = formatTime(phaseDur); dispEl.style.color = floodColor; }
     if (exNameEl)exNameEl.textContent = isWork ? curEx.name : '—';
+    if (nextEl)  nextEl.textContent = nextName ? `↳ poi: ${nextName}` : '';
     if (progEl)  progEl.textContent   = `Es. ${state.exIdx + 1}/${circExs.length} · Round ${state.round}/${rounds}`;
     if (btn)     { btn.textContent = '■ RESET'; btn.style.background = 'var(--coral)'; btn.style.color = '#fff'; }
+    state._cuedSec = null;
 
     circExs.forEach((_, i) => {
         const el = document.getElementById(`circ-ex-item-${idx}-${i}`);
@@ -2972,34 +3100,39 @@ function _tickTabata(idx, ex, state) {
         const left = Math.round((state.endTime - Date.now()) / 1000);
         if (left <= 0) {
             clearInterval(state.interval);
-            playTimerEndSound();
             if (isWork) {
                 state.phase = 'rest-ex';
+                _phaseCue(false);
             } else {
                 state.phase = 'work';
                 if (state.round < rounds) {
                     state.round++;
+                    _phaseCue(true);
                 } else {
                     // Tutti i round di questo esercizio finiti
                     if (state.exIdx < circExs.length - 1) {
                         state.exIdx++;
                         state.round = 1;
+                        _phaseCue(true);
                     } else {
                         // Tabata completata
                         state.running = false; window.circuitStates[idx] = null;
-                        if (box)     box.classList.remove('circuit-running');
+                        if (box)     { box.classList.remove('circuit-running'); box.style.removeProperty('--flood'); }
                         if (phaseEl) { phaseEl.textContent = 'COMPLETATO!'; phaseEl.style.color = 'var(--teal)'; }
                         if (dispEl)  { dispEl.textContent = '0:00'; dispEl.style.color = 'var(--teal)'; }
                         if (exNameEl)exNameEl.textContent = 'Ottimo lavoro!';
+                        if (nextEl)  nextEl.textContent = '';
                         if (progEl)  progEl.textContent = `${circExs.length} esercizi · ${rounds} round completati`;
                         if (btn)     { btn.textContent = '▶ RICOMINCIA'; btn.style.background = 'var(--coral)'; btn.style.color = '#fff'; }
-                        if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+                        _markCircuitDone(idx);
+                        playTimerEndSound();
                         return;
                     }
                 }
             }
             _tickTabata(idx, ex, state);
         } else {
+            _leadInBeep(state, left);
             if (dispEl) dispEl.textContent = formatTime(left);
         }
     }, 250);
@@ -3022,8 +3155,13 @@ export function _resetCircuitUI(circuitIdx, ex) {
     const btn     = document.getElementById(`circ-btn-${circuitIdx}`);
     const lapBtn  = document.getElementById(`circ-lap-${circuitIdx}`);
 
-    if (box) box.classList.remove('circuit-running');
+    if (box) { box.classList.remove('circuit-running'); box.style.removeProperty('--flood'); }
     if (lapBtn) lapBtn.style.display = 'none';
+    const blk = document.getElementById(`circuit-block-${circuitIdx}`);
+    if (blk) blk.classList.remove('circuit-done');
+    const nextEl = document.getElementById(`circ-next-${circuitIdx}`);
+    if (nextEl) nextEl.textContent = '';
+    _syncCircuitChrome();
     circExs.forEach((_, idx) => {
         const el = document.getElementById(`circ-ex-item-${circuitIdx}-${idx}`);
         if (el) { el.style.color = 'var(--text)'; el.style.fontWeight = '600'; }
@@ -3408,6 +3546,9 @@ function _focusCurIdx() {
 
 /** Una card è "completata" se ha set di lavoro e sono tutti .done (i warm-up 'W' non contano). */
 function _focusCardDone(card) {
+    // Card circuito/EMOM/AMRAP/Tabata: niente pallini → "done" quando il blocco è completato.
+    const circ = card.querySelector('.circuit-block');
+    if (circ) return circ.classList.contains('circuit-done');
     const work = card.querySelectorAll('.dot:not(.warm)');
     return work.length > 0 && Array.from(work).every(d => d.classList.contains('done'));
 }
@@ -3643,7 +3784,8 @@ export function startFocus() {
 export function exitFocus() {
     const ovl   = document.getElementById('focus-ovl');
     const stage = document.getElementById('lv-exs');
-    if (ovl) { ovl.classList.remove('on'); ovl.setAttribute('aria-hidden', 'true'); }
+    _stopAllCircuits(); // niente interval/audio orfani su card nascoste
+    if (ovl) { ovl.classList.remove('on'); ovl.classList.remove('focus-circuit-running'); ovl.setAttribute('aria-hidden', 'true'); }
     document.body.classList.remove('focus-lock');
     releaseWakeLock(); // fine allenamento / uscita → lascia che lo schermo si spenga di nuovo
     if (stage && stage._focusHome) {

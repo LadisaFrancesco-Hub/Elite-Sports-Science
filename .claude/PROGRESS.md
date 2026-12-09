@@ -83,6 +83,36 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Focus Mode d'elite — Round 4: interval-timer immersivo Circuit/EMOM/AMRAP/Tabata (v7.61, 2026-12-09)** —
+PRONTO, attende ok coach per deploy. Direzione scelta dal coach dopo i round righe-set/Wake Lock:
+rendere le modalità metaboliche un punto di forza. Scelte via AskUserQuestion: **full-screen color-flood**
++ **lead-in 3·2·1 + toni distinti**. **Diagnosi** (Explore + lettura codice): la macchina a stati
+(`startCircuit`/`_tickCircuit`+`_tickEmom`/`_tickAmrap`/`_tickTabata`) era completa ma in Focus era un
+numeretto in card; beep secco solo a fase finita; `_focusCardDone` cercava `.dot` che i circuiti non hanno
+→ **mai completati** (pallini globali `.fdot` mai pieni); interval orfano se scorri via. **Fix (additivi,
+nucleo state-machine NON reinventato)**: (1) **flood immersivo CSS-first** — `.circuit-timer-box.circuit-running`
+promossa a `position:fixed;inset:0` col colore di fase via var `--flood` (settata inline da JS, riusa i token
+fase già esistenti: work=`--teal`/arancio, rest-ex=`--amber`/giallo, rest-round=`--blue`, tabata=`--coral`),
+countdown `clamp(96px,38vw,200px)`, chrome pager nascosta (il circuito possiede lo schermo); gating via classe
+`focus-circuit-running` sull'overlay (toggle da `_syncCircuitChrome`, solo se running **e** `focus-lock`).
+(2) **Audio**: helper parametrico `_beep(freq,dur,vol)` (riusa `sharedAudioCtx`), `_phaseCue(isWork)` tono
+acuto 1046Hz=lavoro / grave 523Hz=recupero + vibrazione, `_leadInBeep` 660Hz a 3·2·1 (dedup `state._cuedSec`);
+"preparati" a START riusa `_focusCountdown`. (3) **Completamento**: `circuit-done` sul `.circuit-block` +
+`_focusCardDone` esteso (card con `.circuit-block` → done se `circuit-done`) → `.fdot` si riempie; `_markCircuitDone`
+→ `updateFocusChrome`. (4) **Cleanup**: `_stopAllCircuits` da `exitFocus`; `_resetCircuitUI` azzera flood/done/chrome.
+(5) `circ-next-${i}` "↳ poi: X" nelle build fn (standard/EMOM/Tabata). **Verifica Chromium reale** (harness con
+vero `startCircuit`/`_tickCircuit` su fixture, spy su AudioContext per contare i beep, body.focus-lock): tutti e
+4 i modi — standard (flood teal→amber→blue, lead-in `660·660·660`, toni `1046`/`523`, completamento `880`,
+`circuit-done`+`fdot=1`, chrome ripristinata), EMOM (flood teal, MINUTO 1/2, fixed), AMRAP (flood blue, lead-in,
+"TEMPO!", done), Tabata (flood coral, sequenza beep esatta, COMPLETATO). `position:fixed` confermato reale
+(nessun antenato trasformato); screenshot flood LAVORO(arancio)/RECUPERO(giallo) a 390px; **0 errori console**
+di prodotto. **Gate `/code-review high`**: `[]` nessun finding (nota latente non-bloccante: `_focusCountdown`
+condivide la guard `_focusCdRunning` col countdown di sessione — non collidono oggi perché il layer copre START).
+Nessun tocco Supabase/RLS/migrazioni → e2e RLS non necessario. `node --check` workout/sw OK. Bump **7.60→7.61**
+(index.html + sw.js; NB v7.60 già usata dal fix anthropoHistory). Piano:
+`~/.claude/plans/dobbiamo-assplutamente-migliorare-la-gleaming-teapot.md`. **Round successivi Focus Mode**
+mappati: riepilogo finale "wow" · readiness live · notifica "recupero finito" in background.
+
 **Refinement — merge non-distruttivo anthropoHistory (v7.60, 2026-12-09)** — DEPLOYATO
 (commit `140cabe`; auto-deploy NON scattato → fallback `create_deployment`
 `dpl_5NimcLkueJSeQcow4KjRpKpHkvrm` production; live `sw.js`=`v7.60` + `upsertAnthropo`

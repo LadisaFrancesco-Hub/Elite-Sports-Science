@@ -2557,6 +2557,43 @@ body.focus-lock .bottom-bar { display: none !important; }
   color: var(--muted); text-transform: uppercase;
 }
 
+/* ── Interval-timer immersivo: mentre un circuito/EMOM/AMRAP/Tabata è in corso in Focus Mode,
+   la sua .circuit-timer-box "floda" lo schermo col colore di fase (--flood, settato da JS).
+   La chrome del pager è nascosta: il circuito possiede lo schermo finché non finisce o si fa STOP. ── */
+.focus-ovl.focus-circuit-running .focus-top,
+.focus-ovl.focus-circuit-running .focus-sub,
+.focus-ovl.focus-circuit-running .focus-bottom { visibility: hidden; }
+
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running {
+  position: fixed; inset: 0; z-index: 9600;
+  margin: 0; border: 0 !important; border-radius: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) 20px calc(env(safe-area-inset-bottom, 0px) + 28px);
+  background: var(--bg);
+  background: radial-gradient(135% 72% at 50% 30%,
+              color-mix(in oklab, var(--flood, var(--amber)) 42%, var(--bg)) 0%, var(--bg) 72%);
+  animation: none;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running .circuit-time-display {
+  font-size: clamp(96px, 38vw, 200px); letter-spacing: -4px; margin: 4px 0;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running [id^="circ-phase-"] {
+  font-size: 15px !important; letter-spacing: .18em;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running [id^="circ-exname-"] {
+  font-size: 22px !important; font-weight: 800;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running [id^="circ-next-"] {
+  font-size: 14px !important; opacity: .82;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running [id^="circ-progress-"] {
+  font-size: 13px !important; margin-bottom: 8px;
+}
+.focus-ovl.focus-circuit-running .circuit-timer-box.circuit-running button {
+  width: 100%; max-width: 340px; padding: 16px; font-size: 16px;
+}
+
 /* ── Stage: il pager orizzontale (#lv-exs vi viene spostato) ── */
 .focus-stage { flex: 1 1 auto; min-height: 0; position: relative; }
 .focus-stage > #lv-exs {
