@@ -83,6 +83,39 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Antropometria — circonferenze SX/DX + trend per-misura nel tempo (v7.62, 2026-12-09)** — DEPLOYATO
+(commit `f70c871`; auto-deploy GitHub NON scattato → fallback `create_deployment`
+`dpl_A3rzeukc6GNrnYJfVEcCqei7GMTn` production READY; live `sw.js`=`v7.62` + `renderCircTrend`/`CIRC_METRICS`
+in `analytics.js?v=7.62` e `toggleCircInputs` in `app.js?v=7.62`, via curl). **Richiesta coach**: aveva
+misurato Andrea Leali nei "punti classici" e voleva (1) scrivere i risultati e (2) vedere miglioramento/
+andamento nel tempo **come l'e1RM per-esercizio**. Scelte via AskUserQuestion: misure = **circonferenze**
+(vita/fianchi/torace + braccio/coscia/polpaccio) **distinguendo SX e DX** dove bilaterale; inserimento = nel
+**modale coach "Composizione Corporea"** esistente (non lato atleta). **Perché basso rischio** (verificato di
+persona in codice, i 2 Explore erano in disaccordo su full-replace vs upsert): `anthropo_history` è già
+**JSONB** su `atleti` → nessuna migrazione per un campo nidificato nuovo; la write è la **stessa** già
+validata di `saveBodyComp` → **e2e RLS non necessario**; il trend riusa il pattern e1RM-per-alzata
+(`axChartOptions`/`axHonestRange`/`axAreaFill`/`axLastPointOnly` + selettore con persistenza localStorage
+per-atleta). **Implementazione (additiva)**: (1) `index.html` — sezione a scomparsa "Circonferenze (cm)" nel
+modale `mo-body-comp` (toggle gemello di quello pliche; input `bc-c-*` con righe SX/DX) + `#an-circ-metric`
+(selettore) e `#an-bc-circ-chart` nel card Composizione Corporea. (2) `app.js` — `CIRC_FIELDS` (map id→chiave
+`arm_l`/`arm_r`…), nuova `toggleCircInputs`, `openBodyCompModal` pre-compila le circonferenze dall'ultima voce
+e riapre la sezione, `saveBodyComp` scrive `entry.circumferences` con **solo** le chiavi `>0` (full-replace per
+data mantenuto di proposito, mitigato dal pre-fill). (3) `main.js` — `toggleCircInputs` esposta su window. (4)
+`analytics.js` — `CIRC_METRICS` (3 assiali + 3 bilaterali), `circChart` a modulo, `renderCircTrend` (selettore
++ grafico; **bilaterali = 2 linee SX/DX** con legenda, così l'asimmetria è visibile) + `circSummary` nelle
+righe storico. **Verifica Chromium reale** (import ES module, vero `saveBodyComp`/`renderBodyComp` su fixture,
+`window.mySupabase` staccato): pre-fill ultima voce + apertura sezione, save con **chiavi parziali** → solo
+`waist`/`arm_l`/`arm_r` (nessun azzeramento, peso/BF/pliche preservati), selettore elenca solo metriche con
+dati, bilaterale "Braccio" = 2 dataset SX/DX + legenda, assiale "Vita" = 1 dataset con dati cronologici,
+storico mostra "· Circonf:", atleta senza circonferenze → selettore/grafico azzerati; screenshot a 390px OK;
+**0 errori console**. **Gate `/code-review high`** (pass personale sui 7 angoli, diff piccolo/additivo): **1
+finding reale CONFERMATO** → `renderBodyComp` usciva nel ramo **empty-state** (`history.length===0`) **prima**
+di `renderCircTrend`, lasciando selettore+grafico dell'atleta precedente visibili per un atleta mai misurato
+(bleed cross-atleta) → **corretto** chiamando `renderCircTrend(ath, [])` nel ramo vuoto (riusa la logica di
+clearing); ri-verificato in browser (A con circ → B senza history → UI azzerata). `node --check` OK su tutti i
+file. Bump 7.61→7.62 (sw.js + index.html). Piano:
+`~/.claude/plans/ho-fatto-la-antropometria-whimsical-bentley.md`.
+
 **Focus Mode d'elite — Round 4: interval-timer immersivo Circuit/EMOM/AMRAP/Tabata (v7.61, 2026-12-09)** —
 DEPLOYATO (commit `3e0b6da`; auto-deploy GitHub NON scattato → fallback `create_deployment`
 `dpl_BwL9JeGQp5W7oSjiyQC2tBkr5DjJ` production READY, alias `coach-os-lime.vercel.app`; live `sw.js`=`v7.61`
