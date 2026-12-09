@@ -84,7 +84,10 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
 **Focus Mode d'elite — Round 4: interval-timer immersivo Circuit/EMOM/AMRAP/Tabata (v7.61, 2026-12-09)** —
-PRONTO, attende ok coach per deploy. Direzione scelta dal coach dopo i round righe-set/Wake Lock:
+DEPLOYATO (commit `3e0b6da`; auto-deploy GitHub NON scattato → fallback `create_deployment`
+`dpl_BwL9JeGQp5W7oSjiyQC2tBkr5DjJ` production READY, alias `coach-os-lime.vercel.app`; live `sw.js`=`v7.61`
++ firme `_syncCircuitChrome`/`focus-circuit-running`/`_leadInBeep`/`_phaseCue`/`circuit-done` presenti in
+`workout.js?v=7.61` live, via web_fetch). Direzione scelta dal coach dopo i round righe-set/Wake Lock:
 rendere le modalità metaboliche un punto di forza. Scelte via AskUserQuestion: **full-screen color-flood**
 + **lead-in 3·2·1 + toni distinti**. **Diagnosi** (Explore + lettura codice): la macchina a stati
 (`startCircuit`/`_tickCircuit`+`_tickEmom`/`_tickAmrap`/`_tickTabata`) era completa ma in Focus era un
