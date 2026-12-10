@@ -83,6 +83,43 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Progressione data-driven — Round 1: motore suggerimento carico nel modale coach (v7.63, 2026-12-10)** —
+DEPLOYATO (commit `c769059`; auto-deploy GitHub NON scattato → fallback `create_deployment`
+`dpl_DjiE7n9MzBdu5xxK4ccnBqkQmpEb` production READY; live `sw.js`=`v7.63` + `suggestNextLoad` in
+`utils.js?v=7.63` e banner `SUGGERIMENTO CARICO` in `app.js?v=7.63`, via curl). **Nuova direzione scelta dal
+coach = correttezza/UX Progressione** (ragionando insieme su Macro vs Progressione: Macro è solo etichetta/
+filtro, mentre Progressione aveva **oro sprecato** — `e1rmPerExercise`/`donePerExercise`/`setsPerExercise`
+calcolati e salvati ma **mai riusati** per suggerire il carico; il "Prossimo carico" era una casella muta e il
+coach ricalcolava a memoria). Innesto round 1 (scelto via AskUserQuestion) = **modale Progressione coach**;
+comportamento = **advisory affianco** (non sovrascrive il piano). Il coach ha insistito su **metodologia S&C
+dimostrata, niente numeri a caso**, e ha chiesto esplicitamente un **livello di confidenza**. **Motore**
+`suggestNextLoad(exName, athId, {repTarget, rirTarget, programmedKg})` — funzione **PURA** in `utils.js` (legge
+solo `DB.sessions`, nessuna dipendenza DOM; **workout.js NON toccato** → percorso live intatto; `_relAge`/
+`_roundPlate` duplicati di ~10 righe di proposito perché utils è importato *da* workout → import ciclico
+impossibile). **Base metodologica citabile**: e1RM/Epley (giudice oggettivo del trend, tetto ≤10 reps già
+esistente), **2-for-2 NSCA** (trigger incremento), **doppia progressione** (framework reps→carico), **RIR↔%1RM
+Zourdos 2016** (dimensiona il salto). **Logica**: top set reale ultima seduta → se range saturato/`+2` reps →
+`+carico` (incremento per taglia carico: ≥60kg=5%, 30-60=3.5%, <30=2.5%, isolamento <20kg=+1.25; `×0.6` se RIR
+target ≤1; arrotondato a disco 2.5/1.25); in-range → hold + "punta al top"; sotto-range → consolida; **guardia
+anti-plateau**: e1RM `series[n-1] ≤ series[n-3]` (≥3 punti) → **stallo** = non aumenta, suggerisce deload −10%.
+**Livello di confidenza** (chip) = `alta` (≥4 sedute) / `media` (2-3) / `bassa` (1) in funzione delle sedute
+reali su quell'esercizio. **Onestà in UI**: schema reps non numerico ("al RIR") o nessuno storico → lo dice,
+niente numeri inventati. **Banner nel modale** (`openProgressionModal`, app.js): a livello di **blocco** (non
+per-settimana — stesso numero ovunque confonderebbe), "Usa Xkg su sett. N" riempie l'input `p-kg-${start}` solo
+su tap (write via l'esistente `saveProgressionData`, nessuna colonna/RLS nuova); advisory "programmato X · dati
+Y" quando differiscono. **Verifica Chromium reale** (import ES module, `DB.sessions` fixture): **11/11 scenari
+numerici** (saturazione +2.5/+5, in-range hold, sotto-range, 2-for-2 su target singolo, **stallo→hold+deload**,
+isolamento +1.25, non-numerico onesto, no-data); confidenza 1→bassa/2-3→media/4+→alta; vero `openProgressionModal`
+su fixture → banner + chip "Confidenza Media · 2 sedute" + "Usa"→input `62.5` + advisory + no-data senza crash;
+**0 errori console**; screenshot 390px ordinato e coerente col modale. **Gate `/code-review high`** (7 angoli
+di persona, diff additivo +138 righe): **0 finding di correttezza** (save legge per-ID → banner anteposto non
+rompe; onclick interpola solo numeri → no XSS; `reason` comunque `escHtml`); unico rilievo non-bloccante =
+duplicazione `_relAge`/`_roundPlate` giustificata dall'import ciclico. **Nessun tocco Supabase/RLS/migrazioni**
+→ e2e RLS non necessario. `node --check` OK. Bump 7.62→7.63 (sw.js+index.html). Piano:
+`~/.claude/plans/ragioniamo-assieme-l-app-secondo-functional-wren.md`. **Round successivi (stesso motore)**:
+R2 = casella live "Prossimo carico" atleta pre-compilata (riusa `suggestNextLoad`+`saveLiveNextLoad`); R3 =
+bandierina stallo e1RM nel cruscotto coach; **Macro** (direzione diversa) = programmato vs realmente eseguito.
+
 **Antropometria — circonferenze SX/DX + trend per-misura nel tempo (v7.62, 2026-12-09)** — DEPLOYATO
 (commit `f70c871`; auto-deploy GitHub NON scattato → fallback `create_deployment`
 `dpl_A3rzeukc6GNrnYJfVEcCqei7GMTn` production READY; live `sw.js`=`v7.62` + `renderCircTrend`/`CIRC_METRICS`
@@ -766,29 +803,30 @@ accorpato alla riga serie×reps (`· Rec m:ss`). Nodi KPI tenuti nel DOM (letti 
 
 ## Prossimo passo — roadmap
 
-### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = correttezza/UX analytics (round 1+2 FATTI)
+### ▶️ PROSSIMA SESSIONE ECC — direzione corrente = Progressione data-driven (round 1 FATTO)
 > Workflow ECC attivo (`[[audit-verify-deploy-workflow]]`, `[[ecc-plugin-workflow]]`): direzioni
-> tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Refactor/dedup**: round 1 (v7.51
-> `reconcilePending`) + round 2 (v7.52 `sendChatMessage`) FATTI; round 3 (dedup upsert sessioni via
-> `syncRow`) resta disponibile ma **messo in pausa**. **Direzione corrente scelta dal coach = correttezza/UX
-> analytics** (le stats sono il differenziatore, `[[icp-and-stats-tension]]`). **Round 1 FATTO e DEPLOYATO
-> (v7.53)**: e1RM per-alzata reale nella vista coach (selettore + helper `pickE1rmLift` condiviso; spark/
-> radar Forza/linea Peaking guidati dall'alzata scelta). Piano:
-> `~/.claude/plans/buonasera-claude-avrei-bisogno-declarative-origami.md`.
+> tematiche una per volta. **Accessibilità CHIUSA** (v7.47-v7.50). **Refactor/dedup** round 1-2 FATTI
+> (round 3 `syncRow` in pausa). **Analytics correttezza/UX**: round 1 e1RM per-alzata (v7.53) +
+> "Fiducia" (v7.55) FATTI; restano disponibili **radar onesto**, **insight affidabili (Monotonia 6.31)**,
+> **badge Peaking da `s.phase`** se si torna su quella direzione. **Direzione corrente scelta dal coach
+> (ragionando insieme Macro vs Progressione) = Progressione data-driven**: Macro è solo etichetta/filtro;
+> Progressione aveva dati reali (e1RM/done/sets) calcolati ma **mai riusati**. **Round 1 FATTO e DEPLOYATO
+> (v7.63)**: motore `suggestNextLoad` (utils.js, puro, metodologia Epley/2-for-2 NSCA/doppia progressione/
+> RIR↔%1RM) + banner advisory + chip confidenza nel modale Progressione coach. Il coach ha chiesto il
+> **livello di confidenza** (fatto) e ha ragionato onestamente su affidabilità (direzione solida ~sempre,
+> kg ±1 disco, cresce coi dati). Piano:
+> `~/.claude/plans/ragioniamo-assieme-l-app-secondo-functional-wren.md`.
 
 **Cosa fare all'apertura della prossima chat:**
-1. **Far scegliere al coach** il prossimo round analytics (già discussi, in ordine di impatto):
-   **(a) radar onesto** — il titolo "Stato Attuale vs Picco Storico" promette un confronto ma si
-   disegna **un solo poligono** (`analytics.js:~840`, `datasets:[{…}]` singolo); inoltre gli assi hanno
-   normalizzazioni miste (Readiness assoluto 0-100; HRV vs media 30gg **tagliato a 100** → nasconde la
-   supercompensazione; SNC/Forza/Lavoro vs picco personale) → o 2° poligono reale o unificare + rinominare.
-   **(b) insight affidabili** — verificare l'allarme **Monotonia 6.31** (implausibile post-fix v7.43, ~0.87
-   atteso: dati demo/vecchi? sRPE gonfiato? settimana anomala?) sui dati reali, alzare soglie minime
-   anti-falso-allarme, chiarire come sbloccare **ACWR Campo** (serve `sessionType≠Palestra`). **(c) badge
-   Peaking dalla fase programmata reale** (`s.phase`) invece che ricalcolata dai delta volume (`analytics.js:
-   ~930`). **Oppure** cambiare direzione: refactor/dedup round 3 (`syncRow`); **performance/peso** (app.js
-   ~7159 righe); **correttezza DB/RLS** (tocca Supabase → e2e RLS). Piano d'insieme:
-   `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
+1. **Far scegliere al coach** il prossimo passo (stesso motore `suggestNextLoad`, in ordine di impatto):
+   **(a) R2 live atleta** — pre-compilare la casella "Prossimo carico" (oggi muta, `saveLiveNextLoad`
+   workout.js:2124) col suggerimento + motivazione, così l'atleta sa che peso mettere a fine serie/sessione.
+   **(b) R3 cruscotto coach** — bandierina **stallo e1RM** per-atleta nel colpo d'occhio multi-atleta
+   (riusa la guardia plateau del motore). **(c) suggerimento rep/RIR** oltre al carico (es. "aggiungi 1 rep").
+   **Oppure** consigliare al coach di **provarlo prima sul campo** (Andrea Leali ha storico vero) e raccogliere
+   feedback sul tuning (fasce %, soglie confidenza) prima di estendere. **Oppure** cambiare direzione:
+   **Macro** = programmato vs realmente eseguito; analytics radar/insight (sopra); performance/peso (app.js
+   ~7200 righe). Piano d'insieme: `~/.claude/plans/continuiamo-con-la-prossima-bright-bear.md`.
 2. **Motore audit** = agent ECC pertinente alla direzione (es. `ecc:code-reviewer`,
    `ecc:performance-optimizer`, `ecc:database-reviewer`) + Explore; poi **triage onesto** (veri vs
    falsi positivi, verificati di persona nel codice — vedi come il Round 4 ha scoperto che `--muted`
