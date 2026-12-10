@@ -19,7 +19,7 @@ import { uid, escHtml, toast, openMo, closeMo, athName, athById, updateCloudStat
          signFormCheckUrl, hasAnnotations, videoContentRect, drawAnnotationShapes,
          activeMomentShapes, annotationMoments,
          uploadProgressPhoto, signProgressPhotoUrl, hydratePhotoThumbs,
-         sendChatMessage, upsertAnthropo,
+         sendChatMessage, upsertAnthropo, suggestNextLoad,
          PROGRESS_PHOTO_BUCKET } from './utils.js';
 
 // Importazioni circolari risolte: questi moduli importano da state+utils,
@@ -4013,6 +4013,34 @@ export function openProgressionModal(index) {
   document.getElementById('prog-title').textContent = `Progressione: ${ex.name}`;
   const container = document.getElementById('prog-inputs-container');
   container.innerHTML = '';
+
+  // ── Banner suggerimento carico data-driven (advisory, a livello di blocco) ──
+  // Trasforma i dati reali dell'atleta (e1RM/carichi realmente fatti) in un carico
+  // di partenza difendibile per questo blocco. Non sovrascrive nulla: "Usa" riempie
+  // la 1ª settimana solo su tap esplicito; se c'è già un carico programmato lo mostra accanto.
+  const _sug = suggestNextLoad(ex.name, athId, {
+    repTarget: ex.rep, rirTarget: ex.rir,
+    programmedKg: (ex.progression[`w${start}`] && ex.progression[`w${start}`].kg)
+  });
+  {
+    const accent = _sug.stall ? 'var(--amber)' : (_sug.kg != null ? 'var(--teal)' : 'var(--muted)');
+    const _confMap = { alta: ['var(--teal)', 'Alta'], media: ['var(--amber)', 'Media'], bassa: ['var(--muted)', 'Bassa'] };
+    const _cc = (_sug.confidence && _confMap[_sug.confidence]) || null;
+    const confChip = _cc
+      ? `<div style="font-size:10.5px;color:${_cc[0]};font-weight:700;margin-top:6px;">● Confidenza ${_cc[1]} · ${_sug.nSessions} sedut${_sug.nSessions === 1 ? 'a' : 'e'} di dati</div>` : '';
+    const progNum = parseFloat(_sug.programmedKg);
+    const advisory = (_sug.kg != null && !isNaN(progNum) && progNum !== _sug.kg)
+      ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Programmato sett. ${start}: <b>${progNum}kg</b> · dai dati: <b>${_sug.kg}kg</b></div>` : '';
+    const useBtn = (_sug.kg != null)
+      ? `<button type="button" onclick="(function(){var e=document.getElementById('p-kg-${start}');if(e){e.value='${_sug.kg}';e.style.borderColor='var(--teal)';}})()" style="margin-top:8px;font-size:12px;font-weight:700;background:${accent};color:#0b0d10;border:none;border-radius:7px;padding:6px 12px;cursor:pointer;">Usa ${_sug.kg}kg su sett. ${start}</button>` : '';
+    container.innerHTML += `
+      <div style="background:var(--s2);border:1px solid var(--border);border-left:3px solid ${accent};padding:10px 12px;border-radius:8px;margin-bottom:10px;">
+        <span style="font-size:10px;letter-spacing:.06em;color:${accent};font-weight:700;display:block;margin-bottom:4px;">💡 SUGGERIMENTO CARICO · DATI REALI</span>
+        <div style="font-size:12.5px;color:var(--text);line-height:1.5;">${escHtml(_sug.reason)}</div>
+        ${confChip}${advisory}${useBtn}
+      </div>`;
+  }
+
   for (let w = start; w <= end; w++) {
   const p = ex.progression[`w${w}`];
   container.innerHTML += `

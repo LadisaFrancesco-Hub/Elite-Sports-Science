@@ -588,6 +588,117 @@ export function activeScheduledDays(sch, week) {
     return (sch && sch.scheduledDays && sch.scheduledDays.length) ? sch.scheduledDays : null;
 }
 
+/* ─── Suggerimento carico data-driven ────────────────────────────────────
+ *  Trasforma i dati reali già raccolti (oggi inerti) in un suggerimento di carico
+ *  DIFENDIBILE per la prossima settimana, con metodologia S&C citabile:
+ *    • e1RM (Epley) come giudice oggettivo del trend di forza
+ *    • Regola 2-for-2 (NSCA, Baechle & Earle) come trigger dell'incremento
+ *    • Doppia progressione (NSCA Essentials) come framework reps→carico
+ *    • RIR↔%1RM (Zourdos et al. 2016) per dimensionare il salto
+ *  Funzione PURA (nessuna dipendenza DOM): legge solo DB.sessions, già durevole.
+ *  Honest limit: il RPE/RIR per-serie NON è storicizzato → il salto usa il RIR
+ *  *programmato* + reps reali vs range + trend e1RM (proxy ragionevole), ed è
+ *  advisory (mai un automatismo cieco). Ritorna { kg, reason, stall, noData, ... }.
+ */
+function _parseNums(spec) {
+    // Estrae i numeri interi da uno schema reps ("8", "6-8", "6,8,10", "8 + 4 Parziali").
+    const m = String(spec == null ? '' : spec).match(/\d+/g);
+    return m ? m.map(Number).filter(n => n > 0) : [];
+}
+function _relAge(iso) {
+    // Etichetta relativa breve (copia autocontenuta: utils non può importare da workout per via ciclica).
+    const d = new Date(iso + 'T00:00:00');
+    const now = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00');
+    const days = Math.round((now - d) / 86400000);
+    if (days <= 0) return 'oggi';
+    if (days === 1) return 'ieri';
+    if (days < 14) return `${days} gg fa`;
+    const wk = Math.round(days / 7);
+    if (wk < 9) return `${wk} sett. fa`;
+    return `${Math.round(days / 30)} mesi fa`;
+}
+function _roundPlate(x, light) {
+    const step = light ? 1.25 : 2.5;
+    return Math.round(x / step) * step;
+}
+function _incFor(kg, rir) {
+    // Incremento evidence-informed, modulato dalla taglia del carico (euristica: carico
+    // alto ≈ fondamentale multi-articolare, tollera salti maggiori) e dal RIR target.
+    let pct = kg >= 60 ? 0.05 : (kg >= 30 ? 0.035 : 0.025);
+    if (rir != null) { if (rir <= 1) pct *= 0.6; }   // vicino al cedimento → prudente
+    const light = kg < 20;
+    const inc = _roundPlate(kg * pct, light);
+    return Math.max(light ? 1.25 : 2.5, inc);         // mai sotto il disco minimo reale
+}
+export function suggestNextLoad(exName, athId, opts = {}) {
+    const { repTarget, rirTarget, programmedKg } = opts;
+    const today = new Date().toISOString().slice(0, 10);
+    const mine = (DB.sessions || []).filter(s => s.athlete === athId && s.date && s.date < today);
+
+    // 1. Top set reale dell'ultima sessione passata su questo esercizio
+    let last = null, nLogged = 0;
+    mine.forEach(s => {
+        const d = s.donePerExercise && s.donePerExercise[exName];
+        if (!d || !(d.kg > 0)) return;
+        nLogged++;                                   // sedute reali su questo esercizio (qualità del dato)
+        if (!last || s.date > last.date) last = { kg: d.kg, reps: d.reps || 0, date: s.date };
+    });
+    if (!last) return { kg: null, reason: 'Nessun dato reale ancora su questo esercizio.', stall: false, noData: true, programmedKg };
+
+    // Confidenza = quanto è robusto il suggerimento, in funzione delle sedute reali disponibili.
+    const confidence = nLogged >= 4 ? 'alta' : (nLogged >= 2 ? 'media' : 'bassa');
+    const ageLbl = _relAge(last.date);
+
+    // 2. Range reps target dallo schema programmato
+    const nums = _parseNums(repTarget);
+    if (!nums.length) {
+        // Schema non numerico (es. "al RIR", "max") → logica reps non applicabile: resto onesto
+        return { kg: null, reason: `Ultima volta ${last.kg}kg × ${last.reps} (${ageLbl}). Schema reps non numerico → suggerimento non applicabile.`, stall: false, noData: false, programmedKg, lastKg: last.kg, lastReps: last.reps, ageLabel: ageLbl, confidence, nSessions: nLogged };
+    }
+    const rMin = Math.min(...nums), rMax = Math.max(...nums);
+    const single = rMin === rMax;                    // target singolo → 2-for-2 vero (+2 reps)
+    const readyAt = single ? rMin + 2 : rMax;        // soglia "pronto ad aumentare il carico"
+    const rir = rirTarget != null && String(rirTarget).trim() !== '' && !isNaN(parseInt(rirTarget)) ? parseInt(rirTarget) : null;
+    const repLabel = single ? `${rMin}` : `${rMin}-${rMax}`;
+
+    // 3. Trend e1RM (Epley) cronologico per questa alzata
+    const series = mine
+        .filter(s => s.e1rmPerExercise && s.e1rmPerExercise[exName] > 0)
+        .sort((a, b) => (a.date < b.date ? -1 : 1))
+        .map(s => s.e1rmPerExercise[exName]);
+    const n = series.length;
+    // Stallo: e1RM non più alto di 2 sedute fa (piatto/in calo) → NON spingere carico nel plateau
+    const stall = n >= 3 && series[n - 1] <= series[n - 3];
+
+    // 4. Decisione (doppia progressione + 2-for-2, con guardia e1RM)
+    if (stall) {
+        const deload = _roundPlate(last.kg * 0.9, last.kg < 20);
+        return {
+            kg: last.kg, stall: true, noData: false, programmedKg, lastKg: last.kg, lastReps: last.reps, ageLabel: ageLbl, confidence, nSessions: nLogged,
+            reason: `e1RM fermo nelle ultime sedute (plateau) → non aumentare il carico: mantieni ${last.kg}kg o valuta un deload a ~${deload}kg / cambio esercizio.`
+        };
+    }
+    if (last.reps >= readyAt) {
+        const inc = _incFor(last.kg, rir);
+        const newKg = _roundPlate(last.kg + inc, last.kg < 20);
+        const rule = single ? `2-for-2 (NSCA): ${last.reps} reps vs target ${repLabel}` : `range ${repLabel} saturato (${last.reps} reps)`;
+        return {
+            kg: newKg, stall: false, noData: false, programmedKg, lastKg: last.kg, lastReps: last.reps, ageLabel: ageLbl, confidence, nSessions: nLogged,
+            reason: `${rule} (${ageLbl}) → +${+(newKg - last.kg).toFixed(2)}kg = ${newKg}kg, riparti da ${rMin} reps.`
+        };
+    }
+    if (last.reps >= rMin) {
+        return {
+            kg: last.kg, stall: false, noData: false, programmedKg, lastKg: last.kg, lastReps: last.reps, ageLabel: ageLbl, confidence, nSessions: nLogged,
+            reason: `${last.reps}/${rMax} reps (${ageLbl}) → resta a ${last.kg}kg e punta al top del range (doppia progressione), poi aumenta.`
+        };
+    }
+    return {
+        kg: last.kg, stall: false, noData: false, programmedKg, lastKg: last.kg, lastReps: last.reps, ageLabel: ageLbl, confidence, nSessions: nLogged,
+        reason: `${last.reps} reps sotto il target ${repLabel} (${ageLbl}) → consolida ${last.kg}kg prima di salire.`
+    };
+}
+
 /**
  * Converte un oggetto sessione locale (camelCase) in una riga cloud che contiene
  * SOLO le colonne realmente esistenti nella tabella `sessions`.
