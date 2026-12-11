@@ -1226,7 +1226,7 @@ tr:last-child td { border-bottom: none; }
 /* ══════════════════════════════════════════════════════════════
    MODALI
    ══════════════════════════════════════════════════════════════ */
-.mo       { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 200; display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
+.mo       { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 100000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
 .mo.show  { display: flex; }
 .mo-box   {
   background: rgba(16, 19, 24, 0.94) !important;
