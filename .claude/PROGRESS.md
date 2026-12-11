@@ -83,6 +83,34 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Fix UI modale "Nuova Misurazione" lato atleta (v7.65, 2026-12-11)** — DEPLOYATO (commit `0510cc7`;
+auto-deploy GitHub NON scattato → fallback `create_deployment` `dpl_Hwx4W5nJa9kVpkDZUNuPi2oZ1wLW`
+production READY; live `sw.js`=`v7.65` + `var V='7.65'` + `.mo{…z-index:100000}` in `styles.css?v=7.65`
++ 2 `class="cbx" id="bc-` in index.html, via curl). **Follow-up immediato di v7.64**: il coach ha provato
+il modale sul telefono (screenshot) → **confusionario + bottone "Salva" tagliato dalla bottom bar**. Due
+difetti **solo lato atleta** (`body.is-athlete` ha la bottom bar; il coach ha la sidebar → non li vedeva).
+**Cause verificate in codice**: (1) la regola base `input, select, textarea { width:100%; … }`
+(styles.css:906) si applica **anche ai checkbox** — l'override blindato a styles.css:923 esclude
+checkbox/radio ma non resetta quel `width:100%` → i due toggle (`#bc-skinfold-toggle`/`#bc-circ-toggle`),
+privi di classe, diventavano pillole a tutta larghezza col label a capo; (2) overlay `.mo` a `z-index:200`
+(styles.css:1229) **sotto** la bottom bar `.bottom-bar` a `z-index:99999` (styles.css:314) → la barra
+copriva la parte bassa del bottom-sheet (il bottone Salva, index.html:1650). **Fix (cosmetico, riuso
+componenti esistenti)**: (a) `index.html` — `class="cbx"` sui due checkbox (componente custom
+`input[type=checkbox].cbx` styles.css:2381, specificità 0-2-1 batte la 906 → casella 20px con spunta ✓;
+rimosso `accent-color` inline ridondante); (b) `styles.css` — `.mo` z-index `200→100000`, sopra la bottom
+bar (come già fa `#mo-video` styles.css:1895) → **fix generale a tutti i bottom-sheet atleta**, non solo
+questo modale. **Verifica Chromium reale a 390 e 360px** (`body.is-athlete`, bottom bar mostrata, modale
+aperto coi due toggle espansi): checkbox `width=20px` (non full-width), `.mo` z-index computato **100000 >
+99999** bottom bar, `elementFromPoint` sul bordo alto della barra colpisce l'overlay `.mo` (non la barra →
+Salva non più coperto), screenshot = modale pulito + Salva interamente visibile; **0 errori di prodotto**
+(l'unico "error" console era un 406 Supabase per l'utente e2e usa-e-getta già cancellato — sessione stale,
+estraneo al fix). **Nota pratica di verifica**: il SW serviva la `styles.css` dalla cache `v7.64` → z-index
+"vecchio" finché non ho forzato il reload del foglio con cache-busting (in prod lo risolve il bump versione).
+**Gate**: diff cosmetico di 3 righe → self-review proporzionato (precedente v7.50/v7.57, niente spawn
+agenti): nessuna regola `.mo` z-index concorrente (grep), toast a `z-index:100002` resta sopra il modale,
+`.cbx` non rompe gli handler (leggono solo `.checked`). `node --check` sw.js OK. Nessun tocco a JS/cloud/RLS.
+Bump 7.64→7.65 (sw.js + index.html). Piano: `~/.claude/plans/mossy-hatching-waffle.md`.
+
 **Plicometria self-report + vista lato atleta (v7.64, 2026-12-11)** — DEPLOYATO (commit `45dd89e`;
 auto-deploy GitHub NON scattato → fallback `create_deployment` `dpl_GQBw7JJgtLWRQ4WUQyxpocBnS1Vo`
 production READY; live `sw.js`=`v7.64` + `var V='7.64'` + `openBodyCompModal(true)` in `analytics.js?v=7.64`,
