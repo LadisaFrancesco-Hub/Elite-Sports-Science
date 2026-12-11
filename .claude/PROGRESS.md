@@ -83,6 +83,43 @@ Deployata su Vercel. Struttura modulare: `app.js`, `main.js`, `workout.js`, `ana
 > redesign estetico coach pannello-per-pannello, round data-durability) →
 > `.claude/PROGRESS_ARCHIVE.md`. Sintesi delle ultime sessioni qui sotto.
 
+**Plicometria self-report + vista lato atleta (v7.64, 2026-12-11)** — DEPLOYATO (commit `45dd89e`;
+auto-deploy GitHub NON scattato → fallback `create_deployment` `dpl_GQBw7JJgtLWRQ4WUQyxpocBnS1Vo`
+production READY; live `sw.js`=`v7.64` + `var V='7.64'` + `openBodyCompModal(true)` in `analytics.js?v=7.64`,
+via curl). **Segnalazione coach**: "avevamo fatto una sezione plicometria ma non si vede sull'app".
+**Diagnosi (verificata in codice + live, NON un bug né deploy)**: la plicometria esiste ed è live da prima
+(checkbox a scomparsa "Calcola BF% da pliche cutanee (Jackson-Pollock 3 siti)" nel modale coach `mo-body-comp`),
+ma è **solo lato coach**. Il coach ha scelto (AskUserQuestion) di volerla **anche lato atleta**, e come scope
+= **anche inserirla lui** (self-report), non solo vederla. **Tre gap trovati**: (1) l'atleta non aveva un
+punto d'inserimento; (2) la card "Composizione corporea" in *Progressi* (`renderAthProgressi`, analytics.js)
+mostrava solo peso/BF%, mai pliche/circonferenze; (3) **`saveBodyComp` faceva solo `saveDB()` locale, SENZA
+push cloud** (`atleti.update`) → le pliche del coach non arrivavano all'atleta e un self-report atleta non
+sarebbe durato (`saveDB` persiste solo in localforage; il push anthropo avveniva solo altrove —
+`persistAnthropoFromWellness` wellness.js:832, `submitFB` app.js:5996, `saveAthleteEdits`). **Fix (additivo,
+riuso del modale coach — niente reinvenzione)**: (a) `app.js` — nuova var di modulo `_bcTargetId` +
+`openBodyCompModal(athleteMode=false)` che risolve l'atleta target (coach=`appState.selAthId`,
+atleta=`window.mioIdLoggato`); `saveBodyComp` usa `_bcTargetId`, aggiunge **push cloud mirato**
+`atleti.update({anthropo_history, weight?, bf?}).eq('id', ath.id)` con try/catch + toast onesto se fallisce
+(paga anche il debito del push mancante lato coach), e fa **refresh contestuale** (atleta→`renderAthProgressi`,
+coach→`renderBodyComp`). (b) `analytics.js` — card `ap-bodcomp` ora **sempre presente** con header + bottone
+**"+ Misurazione"** (`openBodyCompModal(true)`) anche a storico vuoto (empty-state), e mostra **Σ pliche + 3
+siti** (dettaglio ultima voce) + riassunto **circonferenze** (riuso di `circSummary`, analytics.js:1911).
+Nessuna modifica a `index.html` (bottone generato in JS), **nessuna colonna/RLS nuova** (riuso
+`atleti.anthropo_history`; policy `athlete_update_own`=`user_id=auth.uid()` / `coach_full` già esistenti).
+**Verifica Chromium reale** (server statico locale, `window.Chart` stubbato per superare la guard di
+`renderAthProgressi` offline, fixture atleta): card con bottone + Σ pliche per tile (47/40/36mm corretti) +
+dettaglio + circonferenze; `openBodyCompModal(true)`→modale sul record giusto; compilazione pliche→
+`calcBFFromSkinfolds` (33mm→10.0% BF)→`saveBodyComp`→voce con `skinfolds` + card refreshata; empty-state senza
+crash; **0 errori/0 warning** console; screenshot 390px. **e2e RLS atleta reale**
+(`[[supabase-rls-e2e-technique]]`): signUp atleta autoconfirm (uid reale) + riga `atleti` collegata via
+`user_id` → **vero** `saveBodyComp` col client autenticato → `atleti.anthropo_history` persistito con pliche
+`[7,13,10]` + `circumferences.waist=82` + weight 77.3 + bf 8.8 via `athlete_update_own`; read-back OK; **cleanup
+SQL completo** (0 atleti, 0 auth.users residui). **Gate `/code-review high`**: **`[]` nessun finding** (verificati:
+`_bcTargetId` sempre settato prima del save; branch refresh coach/atleta corretto — `mioIdLoggato` solo nel login
+atleta; payload cloud condizionale → no azzeramento; `circSummary` hoisted; `renderAthProgressi` importato
+app.js:29). `node --check` OK. Bump 7.63→7.64 (sw.js + index.html `var V`). Piano:
+`~/.claude/plans/mossy-hatching-waffle.md`.
+
 **Progressione data-driven — Round 1: motore suggerimento carico nel modale coach (v7.63, 2026-12-10)** —
 DEPLOYATO (commit `c769059`; auto-deploy GitHub NON scattato → fallback `create_deployment`
 `dpl_DjiE7n9MzBdu5xxK4ccnBqkQmpEb` production READY; live `sw.js`=`v7.63` + `suggestNextLoad` in
