@@ -1715,34 +1715,51 @@ export function renderAthProgressi() {
   }
 
   // ── Body composition mini ─────────────────────────────────
+  // Card sempre presente (con bottone "+ Misurazione") così l'atleta può
+  // inserire peso/BF%/pliche/circonferenze da sé — riusa il modale coach via
+  // openBodyCompModal(true). Mostra anche Σ pliche e circonferenze, non solo peso/BF%.
   const bodcompEl = document.getElementById('ap-bodcomp');
   if (bodcompEl) {
-  const history = (ath?.anthropoHistory?.length >= 2)
-  ? [...ath.anthropoHistory].sort((a, b) => a.date.localeCompare(b.date)).slice(-3)
+  const fullHist = (ath?.anthropoHistory?.length)
+  ? [...ath.anthropoHistory].sort((a, b) => a.date.localeCompare(b.date))
   : [];
-  if (history.length >= 2) {
-  const last = history[history.length - 1];
-  const first = history[0];
+  const recent = fullHist.slice(-3);
+  const addBtn = `<button class="btn btn-p btn-sm" onclick="openBodyCompModal(true)">+ Misurazione</button>`;
+  const header = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${recent.length?'10px':'0'}">
+  <div class="card-t" style="margin-bottom:0">Composizione corporea</div>${addBtn}</div>`;
+
+  if (!recent.length) {
+  bodcompEl.innerHTML = `<div class="card" style="border:1px solid var(--border)">${header}
+  <div style="color:var(--muted);font-size:12px;margin-top:8px">Nessuna misurazione. Tocca <strong>+ Misurazione</strong> per inserire peso, BF%, pliche o circonferenze.</div></div>`;
+  } else {
+  const last = recent[recent.length - 1];
+  const first = recent[0];
   const wDelta = last.weight && first.weight ? (last.weight - first.weight).toFixed(1) : null;
   const bfDelta = last.bf && first.bf ? (last.bf - first.bf).toFixed(1) : null;
+  const lastSf = last.skinfolds && last.skinfolds.length === 3
+  ? `<span>Σ Pliche <strong style="color:var(--text)">${last.skinfolds.reduce((a, s) => a + s, 0)}mm</strong> (${last.skinfolds.map(s => s + 'mm').join(' / ')})</span>` : '';
+  const lastCirc = circSummary(last.circumferences);
   bodcompEl.innerHTML = `
   <div class="card" style="border:1px solid var(--border)">
-  <div class="card-t">Composizione corporea</div>
+  ${header}
   <div style="display:flex;gap:10px;flex-wrap:wrap">
-  ${history.map(m => `
+  ${recent.map(m => {
+  const sf = m.skinfolds && m.skinfolds.length === 3 ? m.skinfolds.reduce((a, s) => a + s, 0) : null;
+  return `
   <div style="flex:1;min-width:80px;text-align:center;padding:8px;background:var(--s2);border-radius:8px">
   <div style="font-size:10px;color:var(--muted)">${m.date?.slice(5) || '—'}</div>
   ${m.weight ? `<div style="font-size:14px;font-weight:700;color:var(--text)">${m.weight}kg</div>` : ''}
   ${m.bf ? `<div style="font-size:12px;color:var(--muted)">${m.bf}%BF</div>` : ''}
-  </div>`).join('')}
+  ${sf ? `<div style="font-size:10px;color:var(--muted)">Σ ${sf}mm</div>` : ''}
+  </div>`; }).join('')}
   </div>
-  <div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:12px">
+  ${(wDelta !== null || bfDelta !== null) ? `<div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
   ${wDelta !== null ? `<span>Peso <strong style="color:${parseFloat(wDelta)<0?'var(--ok)':'var(--bad)'}">${parseFloat(wDelta)>=0?'+':''}${wDelta}kg</strong></span>` : ''}
   ${bfDelta !== null ? `<span>BF% <strong style="color:${parseFloat(bfDelta)<0?'var(--ok)':'var(--bad)'}">${parseFloat(bfDelta)>=0?'+':''}${bfDelta}%</strong></span>` : ''}
-  </div>
+  </div>` : ''}
+  ${lastSf ? `<div style="margin-top:6px;font-size:11px;color:var(--muted)">${lastSf}</div>` : ''}
+  ${lastCirc ? `<div style="margin-top:6px;font-size:10px;color:var(--muted)">${lastCirc}</div>` : ''}
   </div>`;
-  } else {
-  bodcompEl.innerHTML = '';
   }
   }
 

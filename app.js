@@ -5555,7 +5555,12 @@ export async function saveTest() {
 // BODY COMPOSITION TRACKING
 // ─────────────────────────────────────────────────────────────
 
-export function openBodyCompModal() {
+// Atleta target del modale body-comp: coach = atleta selezionato; atleta = sé stesso
+// (window.mioIdLoggato). Stashato all'apertura così saveBodyComp scrive sempre sul record giusto.
+let _bcTargetId = null;
+
+export function openBodyCompModal(athleteMode = false) {
+  _bcTargetId = athleteMode ? (window.mioIdLoggato || appState.selAthId) : appState.selAthId;
   const today = new Date().toISOString().slice(0, 10);
   document.getElementById('bc-date').value = today;
   document.getElementById('bc-weight').value = '';
@@ -5573,8 +5578,8 @@ export function openBodyCompModal() {
   document.getElementById('bc-circ-toggle').checked = false;
   document.getElementById('bc-circ-section').style.display = 'none';
 
-  // Pre-fill dall'ultima misurazione dell'atleta selezionato
-  const ath = DB.athletes.find(a => a.id === appState.selAthId);
+  // Pre-fill dall'ultima misurazione dell'atleta target
+  const ath = DB.athletes.find(a => a.id === _bcTargetId);
   if (ath && ath.anthropoHistory && ath.anthropoHistory.length) {
   const last = ath.anthropoHistory[ath.anthropoHistory.length - 1];
   if (last.weight) document.getElementById('bc-weight').value = last.weight;
@@ -5662,7 +5667,7 @@ export async function saveBodyComp() {
 
   if (!date || (!weight && bf == null)) { toast('Inserisci almeno data e peso'); return; }
 
-  const ath = DB.athletes.find(a => a.id === appState.selAthId);
+  const ath = DB.athletes.find(a => a.id === _bcTargetId);
   if (!ath) { toast('Nessun atleta selezionato'); return; }
   if (!ath.anthropoHistory) ath.anthropoHistory = [];
 
@@ -5696,9 +5701,28 @@ export async function saveBodyComp() {
   if (!isNaN(bf)) ath.bf = bf;
 
   await saveDB();
+
+  // Push cloud mirato (prima saveBodyComp salvava solo in locale → le pliche del coach
+  // non arrivavano all'atleta, e il self-report atleta non sarebbe durato). Stesso write
+  // già validato da persistAnthropoFromWellness/submitFB: coach via coach_full,
+  // atleta via athlete_update_own. Toast onesto se fallisce (no falso successo).
+  let _cloudOk = true;
+  if (window.mySupabase) {
+  try {
+  const payload = { anthropo_history: ath.anthropoHistory };
+  if (weight) payload.weight = weight;
+  if (!isNaN(bf)) payload.bf = bf;
+  const { error } = await window.mySupabase.from('atleti').update(payload).eq('id', ath.id);
+  if (error) { _cloudOk = false; console.warn('[body-comp sync]', error); }
+  } catch (e) { _cloudOk = false; console.warn('[body-comp sync]', e); }
+  }
+
   closeMo('mo-body-comp');
-  renderBodyComp(ath);
-  toast(' Misurazione salvata');
+  // Refresh contestuale: atleta (loggato come sé stesso) → la sua vista Progressi;
+  // coach → la card Composizione Corporea del pannello Analytics.
+  if (window.mioIdLoggato && _bcTargetId === window.mioIdLoggato) renderAthProgressi();
+  else renderBodyComp(ath);
+  toast(_cloudOk ? ' Misurazione salvata' : '⚠️ Salvata in locale — sync cloud fallita');
 }
 
 // ═══════════════════════════════════════════════════════════════
